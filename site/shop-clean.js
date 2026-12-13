@@ -28,8 +28,9 @@ var CFG = {
 var DEFAULTS = { rateCents: 90, minCents: 2500, graceMin: 15, blockMin: 15, blockCents: 500, plaetze: 1, pufferMin: 5, oeffnet: "10:00", schliesst: "21:00", tage: "2027-01-16", resCents: 500, kulanzMin: 15, resBis: "15:00" };
 var ZONES = [
   { id: "cockpit",    label: "Cockpit & Armaturen", car: true },
-  { id: "vorne",      label: "Vordersitze",         car: true },
-  { id: "hinten",     label: "Rücksitze",           car: true },
+  { id: "fahrer",     label: "Fahrerplatz",         car: true },
+  { id: "beifahrer",  label: "Beifahrerplatz",      car: true },
+  { id: "hinten",     label: "Rückbank",            car: true },
   { id: "kofferraum", label: "Kofferraum",          car: true },
   { id: "scheiben",   label: "Scheiben innen",      car: true },
   { id: "fussraum",   label: "Fußräume & Matten" }
@@ -44,7 +45,7 @@ var TIERS = [
 function tierOf(min){ var t = TIERS[0]; TIERS.forEach(function(x){ if (min >= x.ab) t = x; }); return t; }
 var IMG = { hero: "hero-car.jpg",
   ba: { kofferraum: ["kofferraum-vorher.jpg","kofferraum-nachher.jpg"], fussraum: ["fussraum-vorher.jpg","fussraum-nachher.jpg"] },
-  zones: { cockpit: "cockpit-sauber.jpg", vorne: "sitze-nachher.jpg", hinten: "sitze-sauber.jpg", kofferraum: "kofferraum-sauber.jpg", fussraum: "fussraum-sauber.jpg" } };
+  zones: { cockpit: "cockpit-sauber.jpg", fahrer: "sitze-nachher.jpg", beifahrer: "sitze-nachher.jpg", hinten: "sitze-sauber.jpg", kofferraum: "kofferraum-sauber.jpg", fussraum: "fussraum-sauber.jpg" } };
 function img(f){ return CFG.imgBase + f; }
 /* ========================================================= */
 
@@ -68,7 +69,8 @@ function normPlate(p){ return String(p||"").toUpperCase().replace(/[^A-Z0-9ÄÖ�
 function digits(p){ return String(p||"").replace(/\D/g,""); }
 function pinOf(phone){ return digits(phone).slice(-4); }
 function lookupKey(plate){ return normPlate(plate); }
-function zoneLabel(id){ var z = ZONES.find(function(z){return z.id===id;}); return z ? z.label : id; }
+var OLD_ZONES = { vorne: "Vordersitze" };   // ältere Aufträge
+function zoneLabel(id){ var z = ZONES.find(function(z){return z.id===id;}); return z ? z.label : (OLD_ZONES[id] || id); }
 function lsGet(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }
 function lsSet(k,v){ try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 function $(sel){ return root.querySelector(sel); }
@@ -459,6 +461,52 @@ function Kunde(){
     '</svg>';
   }
 
+  /* ---------- 3D-Auto: Innenraum (antippen), 360°, Animation ---------- */
+  var V3 = { base: "images/auto3d/", frames: 120, spots: ["cockpit","fahrer","beifahrer","hinten","kofferraum"] };
+  var v3 = { angle: 0, shown: -1, auto: false, raf: 0, prev: 0, drag: null, cache: {} };
+  function car3d(){
+    var mode = st.view3d || "inside";
+    var spots = V3.spots.map(function(id, k){ var i = st.prefs.indexOf(id);
+      return '<button class="spot" data-k="' + k + '" data-zone="' + id + '" type="button" aria-pressed="' + (i >= 0) + '" aria-label="' + esc(zoneLabel(id)) + (i >= 0 ? ', Priorität ' + (i + 1) : ', auswählen') + '"><span class="dot">' + (i >= 0 ? i + 1 : '') + '</span></button>'; }).join("");
+    var tab = function(m, t){ return '<button class="v3-tab" data-v3="' + m + '" type="button" aria-pressed="' + (mode === m) + '">' + t + '</button>'; };
+    return '<div class="v3d">' +
+      '<div class="v3-frame"' + (mode === "inside" ? '' : ' hidden') + '><img class="v3-floor" src="' + V3.base + 'top.webp" alt="Auto von oben mit offenem Innenraum" draggable="false"><div class="v3-zones">' + spots + '</div></div>' +
+      (mode === "outside" ? '<div class="v3-frame" style="background:#e5e3dd"><canvas id="ccvSpin" class="v3-floor" width="864" height="820" tabindex="0" aria-label="Drehbare Außenansicht"></canvas><p class="v3-hint">Zum Drehen nach links oder rechts ziehen</p>' +
+        '<div class="v3-rot"><button class="v3-c" data-v3rot="-4" type="button" aria-label="Nach links drehen">‹</button><button class="v3-c" data-v3rot="0" type="button" aria-label="Drehung an/aus">⏯</button><button class="v3-c" data-v3rot="4" type="button" aria-label="Nach rechts drehen">›</button></div></div>' : '') +
+      (mode === "playback" ? '<div class="v3-frame"><video id="ccvMovie" class="v3-floor" playsinline muted autoplay preload="auto"><source src="' + V3.base + 'fahrt.mp4" type="video/mp4"><source src="' + V3.base + 'fahrt.webm" type="video/webm"></video></div>' : '') +
+    '</div>' +
+    '<div class="v3-tabs" role="group" aria-label="Ansicht wechseln">' + tab("inside", "Innenraum") + tab("outside", "360°") + tab("playback", "Animation") + '</div>';
+  }
+  function v3Show(a){
+    var c = $("#ccvSpin"); if (!c) return;
+    v3.angle = (a % V3.frames + V3.frames) % V3.frames;
+    var t = Math.round(v3.angle) % V3.frames; if (t === v3.shown) return;
+    var im = v3.cache[t];
+    var draw = function(){ var cc = $("#ccvSpin"); if (cc && Math.round(v3.angle) % V3.frames === t){ cc.getContext("2d").drawImage(im, 0, 0); v3.shown = t; } };
+    if (!im){ im = v3.cache[t] = new Image(); im.onload = draw; im.src = V3.base + "spin/" + String(t).padStart(3, "0") + ".webp"; }
+    else if (im.complete && im.naturalWidth) draw();
+  }
+  function v3Rotate(on){
+    v3.auto = on; cancelAnimationFrame(v3.raf); v3.prev = 0;
+    if (on) v3.raf = requestAnimationFrame(function tick(t){ if (!v3.auto || !$("#ccvSpin")) return; if (v3.prev) v3Show(v3.angle + Math.min(t - v3.prev, 70) * .009); v3.prev = t; v3.raf = requestAnimationFrame(tick); });
+  }
+  function bind3d(){
+    v3Rotate(false);
+    on("[data-v3]", "click", function(e, el){ saveInputs(); st.view3d = el.getAttribute("data-v3"); st._keepScroll = true; render(); });
+    var c = $("#ccvSpin");
+    if (c){
+      v3.shown = -1; v3Show(v3.angle);
+      for (var i = 0; i < V3.frames; i += 4) (function(k){ if (!v3.cache[k]){ var im = v3.cache[k] = new Image(); im.src = V3.base + "spin/" + String(k).padStart(3, "0") + ".webp"; } })(i);
+      if (!window.matchMedia || !matchMedia("(prefers-reduced-motion: reduce)").matches) v3Rotate(true);
+      c.addEventListener("pointerdown", function(e){ v3Rotate(false); v3.drag = { id: e.pointerId, x: e.clientX, a: v3.angle }; try { c.setPointerCapture(e.pointerId); } catch(x){} });
+      c.addEventListener("pointermove", function(e){ if (v3.drag && v3.drag.id === e.pointerId) v3Show(v3.drag.a - (e.clientX - v3.drag.x) * 89 / c.clientWidth); });
+      ["pointerup","pointercancel","lostpointercapture"].forEach(function(ev){ c.addEventListener(ev, function(){ v3.drag = null; }); });
+      on("[data-v3rot]", "click", function(e, el){ var n = +el.getAttribute("data-v3rot"); if (!n) return v3Rotate(!v3.auto); v3Rotate(false); v3Show(Math.round(v3.angle) + n); });
+    }
+    var vid = $("#ccvMovie");
+    if (vid){ var pl = vid.play(); if (pl && pl.catch) pl.catch(function(){}); vid.addEventListener("ended", function(){ st.view3d = "inside"; st._keepScroll = true; render(); }); }
+  }
+
   function prioHint(){
     var n = st.prefs.length;
     var txt = n >= 2
@@ -473,7 +521,7 @@ function Kunde(){
       return '<button class="prio" data-zone="' + z.id + '" type="button" aria-pressed="' + (i >= 0) + '"><span class="n">' + (i >= 0 ? i + 1 : "") + '</span>' + esc(z.label) + (IMG.zones[z.id] ? '<img class="thumb" src="' + img(IMG.zones[z.id]) + '" alt="" loading="lazy">' : '<span class="thumb ph">◫</span>') + '</button>';
     }).join("");
     return '<h2 class="h2">Was ist dir am wichtigsten?</h2><p class="cz-lead">Tippe die Bereiche in deiner Wunsch-Reihenfolge an – wir fangen bei 1 an.</p>' +
-      '<div class="car-stage">' + carSvg() + '</div>' +
+      car3d() +
       prioHint() +
       '<div class="prio-list">' + list + '</div>' +
       '<div class="field"><label for="ccvNote">Noch was? (optional)</label><textarea id="ccvNote" placeholder="z. B. Kindersitz bitte drin lassen, Fleck auf dem Beifahrersitz">' + esc(st.note) + '</textarea></div>' +
@@ -632,8 +680,9 @@ function Kunde(){
       var bel = $("#ccvBel"); if (bel) bel.innerHTML = belegungCard(true);
       Array.prototype.forEach.call(root.querySelectorAll("[data-min]"), function(c){ c.setAttribute("aria-pressed", +c.getAttribute("data-min") === st.est); });
     });
+    if (st.step === "auto") bind3d();
     on("[data-zone]", "click", function(e, el){
-      saveInputs();
+      saveInputs(); st.view3d = "inside";
       var z = el.getAttribute("data-zone"), i = st.prefs.indexOf(z);
       if (i >= 0) st.prefs.splice(i, 1); else st.prefs.push(z);
       st._keepScroll = true; render();
