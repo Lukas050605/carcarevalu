@@ -465,7 +465,7 @@ function Kunde(){
   var V3 = { base: "images/auto3d/", frames: 120, spots: ["cockpit","fahrer","beifahrer","hinten","kofferraum"] };
   var v3 = { angle: 0, shown: -1, auto: false, raf: 0, prev: 0, drag: null, cache: {} };
   function car3d(){
-    var mode = st.view3d || "inside";
+    var mode = st.view3d || (st.introDone ? "inside" : "playback");   // beim ersten Mal: erst Animation
     var spots = V3.spots.map(function(id, k){ var i = st.prefs.indexOf(id);
       return '<button class="spot" data-k="' + k + '" data-zone="' + id + '" type="button" aria-pressed="' + (i >= 0) + '" aria-label="' + esc(zoneLabel(id)) + (i >= 0 ? ', Priorität ' + (i + 1) : ', auswählen') + '"><span class="dot">' + (i >= 0 ? i + 1 : '') + '</span></button>'; }).join("");
     var tab = function(m, t){ return '<button class="v3-tab" data-v3="' + m + '" type="button" aria-pressed="' + (mode === m) + '">' + t + '</button>'; };
@@ -473,7 +473,8 @@ function Kunde(){
       '<div class="v3-frame"' + (mode === "inside" ? '' : ' hidden') + '><img class="v3-floor" src="' + V3.base + 'top.webp" alt="Auto von oben mit offenem Innenraum" draggable="false"><div class="v3-zones">' + spots + '</div></div>' +
       (mode === "outside" ? '<div class="v3-frame" style="background:#e5e3dd"><canvas id="ccvSpin" class="v3-floor" width="864" height="820" tabindex="0" aria-label="Drehbare Außenansicht"></canvas><p class="v3-hint">Zum Drehen nach links oder rechts ziehen</p>' +
         '<div class="v3-rot"><button class="v3-c" data-v3rot="-4" type="button" aria-label="Nach links drehen">‹</button><button class="v3-c" data-v3rot="0" type="button" aria-label="Drehung an/aus">⏯</button><button class="v3-c" data-v3rot="4" type="button" aria-label="Nach rechts drehen">›</button></div></div>' : '') +
-      (mode === "playback" ? '<div class="v3-frame"><video id="ccvMovie" class="v3-floor" playsinline muted autoplay preload="auto"><source src="' + V3.base + 'fahrt.mp4" type="video/mp4"><source src="' + V3.base + 'fahrt.webm" type="video/webm"></video></div>' : '') +
+      (mode === "playback" ? '<div class="v3-frame"><video id="ccvMovie" class="v3-floor" playsinline muted autoplay preload="auto"><source src="' + V3.base + 'fahrt.mp4" type="video/mp4"><source src="' + V3.base + 'fahrt.webm" type="video/webm"></video>' +
+        (st.introDone ? '' : '<button class="v3-skip" data-v3="inside" type="button">Überspringen ›</button>') + '</div>' : '') +
     '</div>' +
     '<div class="v3-tabs" role="group" aria-label="Ansicht wechseln">' + tab("inside", "Innenraum") + tab("outside", "360°") + tab("playback", "Animation") + '</div>';
   }
@@ -492,7 +493,7 @@ function Kunde(){
   }
   function bind3d(){
     v3Rotate(false);
-    on("[data-v3]", "click", function(e, el){ saveInputs(); st.view3d = el.getAttribute("data-v3"); st._keepScroll = true; render(); });
+    on("[data-v3]", "click", function(e, el){ saveInputs(); st.introDone = true; st.view3d = el.getAttribute("data-v3"); st._keepScroll = true; render(); });
     var c = $("#ccvSpin");
     if (c){
       v3.shown = -1; v3Show(v3.angle);
@@ -504,7 +505,11 @@ function Kunde(){
       on("[data-v3rot]", "click", function(e, el){ var n = +el.getAttribute("data-v3rot"); if (!n) return v3Rotate(!v3.auto); v3Rotate(false); v3Show(Math.round(v3.angle) + n); });
     }
     var vid = $("#ccvMovie");
-    if (vid){ var pl = vid.play(); if (pl && pl.catch) pl.catch(function(){}); vid.addEventListener("ended", function(){ st.view3d = "inside"; st._keepScroll = true; render(); }); }
+    if (vid){
+      var toInside = function(){ if (!$("#ccvMovie")) return; saveInputs(); st.introDone = true; st.view3d = "inside"; st._keepScroll = true; render(); };
+      var pl = vid.play(); if (pl && pl.catch) pl.catch(toInside);   // Autoplay blockiert → direkt Innenraum
+      vid.addEventListener("ended", toInside); vid.addEventListener("error", toInside, true);
+    }
   }
 
   function prioHint(){
@@ -682,7 +687,7 @@ function Kunde(){
     });
     if (st.step === "auto") bind3d();
     on("[data-zone]", "click", function(e, el){
-      saveInputs(); st.view3d = "inside";
+      saveInputs(); st.introDone = true; st.view3d = "inside";
       var z = el.getAttribute("data-zone"), i = st.prefs.indexOf(z);
       if (i >= 0) st.prefs.splice(i, 1); else st.prefs.push(z);
       st._keepScroll = true; render();
