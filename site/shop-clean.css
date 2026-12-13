@@ -238,3 +238,16 @@
 #ccv-zelt .tl-bar.res,#ccv-zelt .lg.res{background:repeating-linear-gradient(135deg,#cdb48a 0 5px,#e3d3b2 5px 10px);color:#14110d;}
 #ccv-zelt .cz-chips.times .chip{min-width:72px;text-align:center;font-family:'JetBrains Mono',monospace;}
 #ccv-zelt .check a{color:var(--accent);text-decoration:underline;}
+
+/* Was du bekommst / Zeit-Stufen */
+#ccv-zelt .cz-get .get-lead{font-size:14.5px;line-height:1.45;margin:0 0 12px;}
+#ccv-zelt .cz-get .tiers{display:flex;flex-direction:column;gap:10px;}
+#ccv-zelt .cz-get .tier{display:flex;gap:12px;align-items:flex-start;}
+#ccv-zelt .cz-get .tier-min{flex:0 0 74px;font-size:12.5px;font-weight:700;color:var(--money);padding-top:2px;}
+#ccv-zelt .cz-get .tier b{display:block;font-size:14px;}
+#ccv-zelt .cz-get .tier span{display:block;font-size:13px;color:var(--ink-soft);line-height:1.4;}
+#ccv-zelt .cz-get .get-note{background:var(--money-wash);color:#6B4114;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45;margin:14px 0 0;}
+#ccv-zelt .tier-now{margin-top:10px;}
+#ccv-zelt .tier-now b{display:block;font-size:16px;margin-top:2px;}
+#ccv-zelt .tier-now p{margin:4px 0 0;font-size:13.5px;line-height:1.4;}
+#ccv-zelt .tier-now p.small{margin-top:8px;}

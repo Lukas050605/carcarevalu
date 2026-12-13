@@ -34,6 +34,14 @@ var ZONES = [
   { id: "scheiben",   label: "Scheiben innen",      car: true },
   { id: "fussraum",   label: "Fußräume & Matten" }
 ];
+/* Was die Zeit ungefähr bringt – Texte hier anpassen. Gilt für ein normal genutztes Auto. */
+var TIERS = [
+  { ab: 0,  name: "Schnell-Auffrischung", txt: "Grob aussaugen (Fußräume & Sitze), Cockpit abwischen, Müll raus." },
+  { ab: 25, name: "Basis-Pflege",         txt: "Komplett aussaugen inkl. Fußmatten, Cockpit, Mittelkonsole & Ablagen sauber." },
+  { ab: 45, name: "Gründliche Pflege",    txt: "Alles aus der Basis-Pflege plus Scheiben innen, Kofferraum, Türverkleidungen und Türeinstiege." },
+  { ab: 75, name: "Rundum-Pflege",        txt: "Alles aus der gründlichen Pflege plus Detailarbeit: Fugen, Lüftungsdüsen, Polsterflecken angehen." }
+];
+function tierOf(min){ var t = TIERS[0]; TIERS.forEach(function(x){ if (min >= x.ab) t = x; }); return t; }
 var IMG = { hero: "hero-car.jpg",
   ba: { kofferraum: ["kofferraum-vorher.jpg","kofferraum-nachher.jpg"], fussraum: ["fussraum-vorher.jpg","fussraum-nachher.jpg"] },
   zones: { cockpit: "cockpit-sauber.jpg", vorne: "sitze-nachher.jpg", hinten: "sitze-sauber.jpg", kofferraum: "kofferraum-sauber.jpg", fussraum: "fussraum-sauber.jpg" } };
@@ -334,6 +342,14 @@ function Kunde(){
     '<div class="price-row"><div class="price-box"><span>pro Minute</span><b>' + euro(S.rateCents) + '</b></div>' +
     '<div class="price-box"><span>Mindestbetrag</span><b>' + euroS(S.minCents) + '</b></div></div></div>' +
 
+    '<div class="label">Was du bekommst</div>' +
+    '<div class="cz-card cz-get">' +
+      '<p class="get-lead"><b>Du kaufst Zeit, keine feste Leistung:</b> Je länger du einkaufst, desto mehr schaffen wir – und desto besser wird das Ergebnis.</p>' +
+      '<div class="tiers">' + TIERS.map(function(t, i){ var bis = TIERS[i+1] ? TIERS[i+1].ab : null;
+        return '<div class="tier"><span class="tier-min cz-mono">' + (bis ? (t.ab || 15) + '–' + (bis - 1) : 'ab ' + t.ab) + ' Min</span><div><b>' + t.name + '</b><span>' + t.txt + '</span></div></div>'; }).join("") + '</div>' +
+      '<p class="get-note"><b>Jedes Auto ist anders.</b> Die Angaben gelten für ein normal genutztes Auto. Ist dein Auto stark verschmutzt (Tierhaare, Sand, Flecken, viele Krümel), schaffen wir in der gleichen Zeit weniger. Deshalb fangen wir mit dem an, was dir am wichtigsten ist.</p>' +
+    '</div>' +
+
     belegungCard(false) +
     (st.res && st.res.status !== "storniert" ? '<button class="cz-btn cz-btn-secondary" data-act="showRes" type="button">Deine Reservierung: ' + dayLabel(st.res.day) + ', ' + hhmm(st.res.from) + ' Uhr ansehen</button>'
       : (openDays().length && CFG.stripeLink ? '<button class="cz-btn cz-btn-secondary" data-act="toRes" type="button">📅 Platz vorab reservieren · ' + euroS(S.resCents) + '</button><p class="small center" style="margin-top:6px;">Wird mit dem Pflegepreis verrechnet.</p>' : '')) +
@@ -366,7 +382,7 @@ function Kunde(){
   function czLegal(){
     return '' +
     '<details class="cz-legal"><summary>Leistung & Preis</summary><div>' +
-      '<p>Wir pflegen den Innenraum deines Fahrzeugs nach Zeit. Wir arbeiten die von dir gewählten Bereiche in deiner Reihenfolge ab, soweit die Zeit reicht. Ein bestimmter Umfang oder ein bestimmtes Ergebnis ist nicht vereinbart.</p>' +
+      '<p>Wir pflegen den Innenraum deines Fahrzeugs nach Zeit. Wir arbeiten die von dir gewählten Bereiche in deiner Reihenfolge ab, soweit die Zeit reicht. Ein bestimmter Umfang oder ein bestimmtes Ergebnis ist nicht vereinbart. Die Übersicht „Was du bekommst“ zeigt nur, was bei einem normal genutzten Fahrzeug ungefähr möglich ist – wie viel wir tatsächlich schaffen, hängt vom Zustand deines Fahrzeugs ab.</p>' +
       '<p>Preis: ' + euro(S.rateCents) + ' pro Minute ab bestätigter Schlüsselübergabe bis zum Stopp. Jede angefangene Minute zählt voll. Mindestbetrag ' + euroS(S.minCents) + '. Der in der App angezeigte Schätzpreis ist unverbindlich.</p>' +
       '<p>Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p></div></details>' +
     '<details class="cz-legal"><summary>Stopp, Abholung & Standgebühr</summary><div>' +
@@ -395,9 +411,16 @@ function Kunde(){
       '<input type="range" id="ccvRange" min="10" max="120" step="5" value="' + st.est + '" aria-label="Einkaufszeit in Minuten">' +
       '<div class="cz-chips">' + chipsHtml + '</div>' +
       '<div class="est"><div><div class="small">ca. Preis</div><div class="small">zurück ca. <b id="ccvBack" style="font-size:14px;color:var(--ink)">' + hhmm(back) + ' Uhr</b></div></div><b id="ccvEstPrice">' + euro(est) + '</b></div>' +
+      '<div class="cz-card tier-now" id="ccvTier">' + tierHtml(st.est) + '</div>' +
       '<div id="ccvBel">' + belegungCard(true) + '</div>' +
       (openDays().length && CFG.stripeLink ? '<button class="cz-btn-link" data-act="toRes" type="button">Lieber einen festen Platz reservieren (' + euroS(S.resCents) + ')</button>' : '') +
       '<button class="cz-btn cz-btn-primary" data-act="next" type="button">Weiter</button>';
+  }
+
+  function tierHtml(min){
+    var t = tierOf(min);
+    return '<div class="small">In ' + min + ' Min schaffen wir ungefähr:</div><b>' + t.name + '</b><p>' + t.txt + '</p>' +
+      '<p class="small">Bei normal genutztem Auto. Stärker verschmutzt = weniger in der gleichen Zeit.</p>';
   }
 
   function vDaten(){
@@ -605,6 +628,7 @@ function Kunde(){
       st.est = +r.value; $("#ccvEstMin").textContent = st.est;
       $("#ccvEstPrice").textContent = euro(Math.max(S.minCents, st.est * S.rateCents));
       $("#ccvBack").textContent = hhmm(Date.now() + st.est * 60000) + " Uhr";
+      var tr = $("#ccvTier"); if (tr) tr.innerHTML = tierHtml(st.est);
       var bel = $("#ccvBel"); if (bel) bel.innerHTML = belegungCard(true);
       Array.prototype.forEach.call(root.querySelectorAll("[data-min]"), function(c){ c.setAttribute("aria-pressed", +c.getAttribute("data-min") === st.est); });
     });
