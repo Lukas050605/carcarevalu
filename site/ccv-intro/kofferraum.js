@@ -22,18 +22,10 @@
     background:radial-gradient(60% 55% at 62% 40%,rgba(255,214,150,.55),rgba(255,190,120,.12) 55%,transparent 75%);
     mix-blend-mode:screen;opacity:0}
   .ks-lidwrap{position:absolute;inset:0}
-  .ks-lid{position:absolute;left:40.9%;top:7.3%;width:59.1%;height:73.5%;transform-origin:50% 0;
-    clip-path:polygon(0.4% 0%,100% 0%,100% 100%,26.4% 100%,14.3% 96%,9.2% 78.4%,5.1% 45.3%,1.8% 14.3%);
-    background:
-      linear-gradient(100deg,rgba(255,196,128,.26),transparent 22%),
-      linear-gradient(180deg,rgba(255,255,255,.10),transparent 18%),
-      linear-gradient(180deg,#2e2d2f 0%,#45444a 34%,#2a292c 62%,#18171a 100%);
-    box-shadow:inset 0 -14px 26px rgba(0,0,0,.55);backface-visibility:hidden}
-  .ks-lid::before{content:"";position:absolute;left:10%;right:0;top:63%;height:2.6%;
-    background:linear-gradient(90deg,#5a0b08,#ff3b2a 18%,#ff5a3f 50%,#d61f16 85%,#5a0b08);
-    box-shadow:0 0 18px 4px rgba(255,50,30,.55);border-radius:3px}
-  .ks-lid::after{content:"";position:absolute;left:47%;top:72%;width:16%;height:1.6%;border-radius:3px;
-    background:linear-gradient(90deg,#8d8a84,#e4e0d6,#8d8a84);opacity:.75}
+  .ks-shade{position:absolute;left:40.69%;top:7.31%;width:59.31%;height:74.84%;background:#050403;opacity:0;
+    -webkit-mask:url(assets/heckklappe.webp) 0 0/100% 100% no-repeat;mask:url(assets/heckklappe.webp) 0 0/100% 100% no-repeat}
+  .ks-lid{position:absolute;left:40.69%;top:7.31%;width:59.31%;height:74.84%;transform-origin:50% 0;
+    background:url(assets/heckklappe.webp) 0 0/100% 100% no-repeat;backface-visibility:hidden;will-change:transform}
   .ks-veil{position:absolute;inset:0;background:#f8f6f0;opacity:0}`;
 
   let busy = false;
@@ -43,7 +35,7 @@
     /* Hochformat: nicht bis zur vollen Höhe aufblasen, damit Rücklicht und Klappe im Bild bleiben */
     const tall = vw < vh;
     const w = Math.max(vw, vh * RATIO * (tall ? .6 : 1)), h = w / RATIO;
-    const fx = tall ? .52 : FOCUS_X;
+    const fx = tall ? .6 : FOCUS_X;
     const left = Math.min(0, Math.max(vw - w, vw / 2 - fx * w));
     const top = (vh - h) / 2;
     Object.assign(scene.style, {width: w + 'px', height: h + 'px', left: left + 'px', top: top + 'px'});
@@ -75,7 +67,7 @@
     box.className = 'ks';
     box.setAttribute('aria-hidden', 'true');
     box.innerHTML = '<div class="ks-scene"><img src="' + tile.querySelector('.photo').currentSrc +
-      '" alt=""><div class="ks-light"></div><div class="ks-lidwrap"><div class="ks-lid"></div></div></div><div class="ks-veil"></div>';
+      '" alt=""><div class="ks-light"></div><div class="ks-shade"></div><div class="ks-lidwrap"><div class="ks-lid"></div></div></div><div class="ks-veil"></div>';
     const scene = box.querySelector('.ks-scene');
     const shift = layout(scene);
     const pic = scene.querySelector('img');
@@ -95,12 +87,18 @@
       {duration: 560, easing: ease, fill: 'both'});
     box.querySelector('.ks-lidwrap').animate([{opacity: 0}, {opacity: 1}], {duration: 380, easing: 'ease-out', fill: 'both'});
     /* 2. Klappe öffnet sich, Innenlicht geht an */
+    /* Entriegeln: kurzer Ruck nach unten, dann schwingt die Klappe nach oben über die Kamera */
     box.querySelector('.ks-lid').animate([
-      {transform: 'rotateX(0deg)', filter: 'brightness(1)', opacity: 1, offset: 0},
-      {transform: 'rotateX(0deg) translateY(-.4%)', filter: 'brightness(1)', opacity: 1, offset: .12},
-      {transform: 'rotateX(62deg)', filter: 'brightness(.75)', opacity: 1, offset: .7},
-      {transform: 'rotateX(86deg)', filter: 'brightness(.55)', opacity: 0, offset: 1}
-    ], {duration: 1100, delay: 450, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'both'});
+      {transform: 'translateY(0) rotateX(0deg)', filter: 'brightness(1)', opacity: 1, offset: 0},
+      {transform: 'translateY(.35%) rotateX(0deg)', filter: 'brightness(1)', opacity: 1, offset: .08},
+      {transform: 'translateY(-.6%) rotateX(4deg)', filter: 'brightness(1.04)', opacity: 1, offset: .2},
+      {transform: 'translateY(0) rotateX(38deg)', filter: 'brightness(1.18)', opacity: 1, offset: .58},
+      {transform: 'translateY(0) rotateX(64deg)', filter: 'brightness(1.3)', opacity: 1, offset: .86},
+      {transform: 'translateY(0) rotateX(72deg)', filter: 'brightness(1.35)', opacity: 0, offset: 1}
+    ], {duration: 1250, delay: 420, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'both'});
+    /* Innenraum ist erst dunkel und wird hell, sobald die Klappe hochgeht */
+    box.querySelector('.ks-shade').animate([{opacity: .8}, {opacity: .8, offset: .3}, {opacity: 0}],
+      {duration: 1100, delay: 450, easing: 'ease-out', fill: 'both'});
     box.querySelector('.ks-light').animate([{opacity: 0}, {opacity: 1, offset: .45}, {opacity: .55}],
       {duration: 1300, delay: 700, easing: 'ease-out', fill: 'both'});
     /* 3. Kamera: leicht angeschnitten (offene Klappe oben liegt im dunklen Verlauf), dann Zoom in den Kofferraum */
