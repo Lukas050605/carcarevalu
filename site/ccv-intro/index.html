@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f8f6f0">
+  <title>CarCareValu · Alles über tägliche Autopflege</title>
+  <meta name="description" content="Mobile Fahrzeugpflege in Limeshain und Umgebung. Entdecke Innenreinigung, Aufbereitung, Pflege-Abo, Ergebnisse und Shop &amp; Clean bei CarCareValu.">
+  <link rel="icon" href="assets/valu.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/manrope-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/coupe.webp" as="image" fetchpriority="high">
+  <script>
+    /* Ohne JavaScript bleiben sämtliche Ziele als normale Links erreichbar. */
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches &&
+        !location.hash && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') {
+      document.documentElement.dataset.scene = 'intro';
+      window.ccvFallback = setTimeout(function () {
+        delete document.documentElement.dataset.scene;
+        document.getElementById('portal')?.removeAttribute('inert');
+      }, 7500);
+    }
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <script src="motion.js" defer></script>
+</head>
+<body>
+  <section id="film" aria-label="CarCareValu Intro">
+    <div class="night">
+      <div class="stage" aria-hidden="true">
+        <div class="car">
+          <img class="bodywork" src="assets/coupe.webp" alt="" width="1672" height="941" fetchpriority="high">
+          <svg class="trace" viewBox="0 0 1672 941" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <path id="contour" pathLength="100" d="M177 438 C227 416 271 393 356 367 Q447 337 551 311 C675 281 817 265 907 298 Q1008 342 1110 408 C1200 409 1309 410 1369 424 C1417 429 1441 462 1459 481 Q1528 519 1542 537"/>
+            </defs>
+            <use href="#contour" class="roof-line"/>
+            <use href="#contour" class="roof-fog"/>
+            <use href="#contour" class="roof-glow"/>
+            <use href="#contour" class="roof-tip"/>
+          </svg>
+          <div class="light rear"></div>
+          <div class="light head"></div>
+          <div class="light beam"></div>
+        </div>
+      </div>
+      <div class="dust" aria-hidden="true"></div>
+      <div class="glow-edge"></div>
+    </div>
+    <div class="lockup">
+      <div class="signature" id="signature">
+        <div class="word" role="img" aria-label="CarCareValu"><span>Car</span><span>Care</span><span class="valu">Valu</span></div>
+      </div>
+      <div class="motto"><span>Alles über tägliche Autopflege</span></div>
+    </div>
+    <button class="skip" type="button" aria-label="Intro überspringen">
+      <span>Überspringen</span>
+      <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <circle cx="20" cy="20" r="18" stroke="currentColor" opacity=".22"/>
+        <circle class="progress" cx="20" cy="20" r="18" pathLength="100" stroke="#f1d49e" stroke-linecap="round" stroke-width="1.6" transform="rotate(-90 20 20)"/>
+        <path d="M15.5 14.8V25.2L23 20Z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M25 14.6V25.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>
+    </button>
+  </section>
+  <div id="portal">
+    <header>
+      <div class="layout bar">
+        <a class="brand home" aria-label="CarCareValu – zur Startseite" href="https://carcarevalu.de/">
+          <svg class="emblem" viewBox="0 0 88 34" fill="none" aria-hidden="true">
+            <path d="M1 22C13 15 26 6 40 5.2c10.8-.9 18 2 28 9.2-15-6.1-20.1-7.1-29-6.1C23 10.1 16 17.3 1 22Z"/>
+            <path d="M11 23C29 16.7 47 15.1 61.6 16c13.9.9 21.3 5.5 25.2 13.1-4-3.1-10.2-5.8-16.2-7.1l5.9-.5C65 16.6 45.4 18 11 23Z"/>
+            <path d="M3 25.2c12.3-1.3 26-1.9 37.2-1.6L18.9 26Z"/>
+          </svg>
+          <span class="word" id="brandName"><span>Car</span><span>Care</span><span class="valu">Valu</span></span>
+        </a>
+        <div class="tools">
+          <button type="button" class="replay" aria-label="Intro abspielen" title="Intro abspielen" hidden>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.55"/><path d="M10 8.6V15.4L15.5 12Z" stroke="currentColor" fill="currentColor" stroke-width="1.35" stroke-linejoin="round"/></svg>
+            <span>Intro abspielen</span>
+          </button>
+          <a class="book" href="https://carcarevalu.de/innenreinigung">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3.5 10h17m-12 5.1 2.2 2.1 4.7-4.3"/></svg>
+            Termin buchen
+          </a>
+        </div>
+      </div>
+    </header>
+    <main class="layout" id="auswahl">
+      <div class="heading">
+        <p>Mobile Fahrzeugpflege</p>
+        <h1 tabindex="-1">Was braucht <em>dein Auto?</em></h1>
+      </div>
+      <nav class="choices" aria-label="Autopflege entdecken">
+        <a href="https://carcarevalu.de/innenreinigung" class="tile" data-service="interior">
+          <img class="photo" src="assets/innenreinigung.webp" alt="" width="762" height="506">
+          <span class="symbol" aria-hidden="true">
+            <svg viewBox="0 0 28 28">
+              <g class="seat"><rect x="5.6" y="2.7" width="4.3" height="5.6" rx="1.45" transform="rotate(-16 7.8 5.5)"/><path d="m6 11.6 2.3-.7c1.9-.6 3.5.4 4 2.3l1.5 4.2H21a2.8 2.8 0 0 1 2.8 2.8v1.2H12c-2.1 0-3.6-1.1-4.1-3.1L6 11.6Zm4 13h12"/></g>
+              <path class="twinkle" d="M20 3.6c.5 3.1 1.6 4.2 4.6 4.7-3 .5-4.1 1.6-4.6 4.7-.5-3.1-1.6-4.2-4.6-4.7 3-.5 4.1-1.6 4.6-4.7Z"/>
+            </svg>
+          </span>
+          <span class="caption"><strong>Innenreinigung</strong><span><span class="long">Bei dir zu Hause oder am Arbeitsplatz</span><span class="short">Mobil bei dir vor Ort</span></span></span>
+        </a>
+        <a href="https://carcarevalu.de/aufbereitung" class="tile" data-service="care">
+          <img class="photo" src="assets/aufbereitung.webp" alt="" width="762" height="506">
+          <span class="symbol" aria-hidden="true">
+            <svg viewBox="0 0 28 28"><path class="twinkle" d="M11.5 5.8c.65 6.7 2.35 8.45 9 9.4-6.65.85-8.35 2.6-9 9.3-.75-6.7-2.45-8.45-9-9.3 6.55-.95 8.25-2.7 9-9.4Z"/><path d="M20.7 2.4c.3 3.8 1.2 4.7 4.9 5.1-3.7.5-4.6 1.4-4.9 5.1-.4-3.7-1.3-4.6-4.9-5.1 3.6-.4 4.5-1.3 4.9-5.1ZM22.5 19v5m-2.5-2.5h5"/></svg>
+          </span>
+          <span class="caption"><strong>Aufbereitung</strong><span><span class="long">Intensive Pflege bis ins Detail</span><span class="short">Pflege bis ins Detail</span></span></span>
+        </a>
+        <a href="https://carcarevalu.de/abo" class="tile" data-service="abo">
+          <img class="photo" src="assets/pflege-abo.webp" alt="" width="762" height="506">
+          <span class="symbol" aria-hidden="true">
+            <svg viewBox="0 0 28 28"><rect x="4" y="5.5" width="20" height="19" rx="3.5"/><path d="M9 3.2v4.6m10-4.6v4.6M4 11h20"/><path class="check" pathLength="1" d="m10.3 17.5 2.6 2.5 5-5.2"/></svg>
+          </span>
+          <span class="caption"><strong>Pflege-Abo</strong><span><span class="long">Regelmäßig zum Vorteilspreis</span><span class="short">Regelmäßige Pflege</span></span></span>
+        </a>
+        <a href="https://carcarevalu.de/ergebnisse" class="tile" data-service="results">
+          <img class="photo" src="assets/ergebnisse.webp" alt="" width="762" height="506">
+          <span class="symbol" aria-hidden="true">
+            <svg viewBox="0 0 28 28"><rect x="3.5" y="5.8" width="21" height="16.4" rx="3.2"/><path class="divider" d="M14 3v22"/><path d="m7.2 11.5 3 2.5-3 2.5m13.6-5-3 2.5 3 2.5"/></svg>
+          </span>
+          <span class="caption"><strong>Ergebnisse</strong><span><span class="long">Vorher und nachher im Vergleich</span><span class="short">Vorher &amp; Nachher</span></span></span>
+        </a>
+        <a href="https://carcarevalu.de/shop-clean" class="tile" data-service="shop">
+          <img class="photo" src="assets/shop-clean.webp" alt="" width="924" height="616">
+          <span class="symbol" aria-hidden="true">
+            <svg viewBox="0 0 28 28"><g class="basket"><path d="M2.5 4.4h3.1c.7 0 1.2.4 1.4 1.1l2.9 11.8c.3 1 1 1.5 2 1.5h8.5c1 0 1.8-.5 2-1.4l2.2-8.5H8"/><circle cx="12" cy="23" r="1.5"/><circle cx="20.5" cy="23" r="1.5"/></g></svg>
+          </span>
+          <span class="caption"><strong>Shop &amp; Clean</strong><span><span class="long">Autopflege beim Einkaufen</span><span class="short">Pflege beim Einkaufen</span></span></span>
+        </a>
+      </nav>
+    </main>
+    <footer class="layout">
+      <a href="https://carcarevalu.de/einsatzgebiet" class="area">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.85"/></svg>
+        Limeshain &amp; Umgebung
+      </a>
+      <div class="links">
+        <a href="https://carcarevalu.de/" class="home">Zur Startseite</a>
+        <a href="https://carcarevalu.de/impressum">Impressum</a>
+        <a href="https://carcarevalu.de/datenschutz">Datenschutz</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
