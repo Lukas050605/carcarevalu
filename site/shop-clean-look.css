@@ -157,3 +157,16 @@ body > footer{position:relative;z-index:1;background:#f3efe8}
 @media (min-width:900px){#ccv-zelt .cz-hero .price-ex{grid-column:2;margin-top:-4px}}
 #ccv-zelt .price-box span{display:block;line-height:1.35}
 #ccv-zelt .live-dot.wait{background:#d9a441;box-shadow:0 0 0 4px rgba(217,164,65,.2)}
+
+/* Entscheidung bei belegtem Zelt */
+#ccv-zelt .wait-card{margin-top:14px;text-align:center}
+#ccv-zelt .wait-big small{display:block;font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:#86622e}
+#ccv-zelt .wait-big b{display:block;font-size:40px;letter-spacing:-.04em;line-height:1.1;margin:4px 0}
+#ccv-zelt .wait-big span{font-size:14px;color:var(--ink-soft);font-weight:600}
+#ccv-zelt .choice{display:block;width:100%;text-align:left;margin-top:10px;padding:16px 18px;border-radius:18px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow);transition:transform .2s,border-color .2s}
+#ccv-zelt .choice b{display:block;font-size:16px;letter-spacing:-.01em}
+#ccv-zelt .choice span{display:block;font-size:13px;color:var(--ink-soft);margin-top:3px}
+#ccv-zelt .choice:first-of-type{background:#191813;border-color:#191813;color:#fff}
+#ccv-zelt .choice:first-of-type span{color:#e2c38c}
+#ccv-zelt .choice.ghost{background:transparent;box-shadow:none}
+#ccv-zelt .choice:active{transform:scale(.985)}

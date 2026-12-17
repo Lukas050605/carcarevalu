@@ -316,7 +316,32 @@ function Kunde(){
 
   var B = null;
   store.settings(function(s){ S = s; if (["welcome","zeit"].indexOf(st.step) >= 0 || st.step === "status") render(); });
-  store.belegung(function(b){ B = b; if (["welcome","zeit","res"].indexOf(st.step) >= 0 || (st.step === "status" && st.job && st.job.status === "angemeldet")){ st._keepScroll = true; render(); } });
+  store.belegung(function(b){ B = b; if (["welcome","zeit","res","belegt"].indexOf(st.step) >= 0 || (st.step === "status" && st.job && st.job.status === "angemeldet")){ st._keepScroll = true; render(); } });
+
+  /* Ist das Zelt gerade belegt? Liefert den voraussichtlichen eigenen Start (nur wenn die Kasse die Belegung frisch meldet) */
+  function busyInfo(){
+    var now = Date.now(), open = todayAt(S.oeffnet, now), close = todayAt(S.schliesst, now);
+    if (!B || !(B.updatedAt > now - 15 * 60000) || now < open || now > close) return { busy: false };
+    var dur = resDur(S, st.est), bf = Infinity;
+    for (var i = 0; i < (B.plaetze || 1); i++){
+      var blocks = (B.bars || []).filter(function(b){ return b.k === "res" && b.p === i; });
+      var f = earliestFree(Math.max(now, (B.frei && B.frei[i]) || now), dur, blocks); if (f < bf) bf = f;
+    }
+    return { busy: bf > now + 2 * 60000, start: bf, end: bf + st.est * 60000, wait: Math.round((bf - now) / 60000), close: close };
+  }
+  function vBelegt(){
+    var b = busyInfo(), canRes = openDays().length && CFG.stripeLink;
+    if (!b.busy) return '<h2 class="h2">Gute Nachricht – der Platz ist frei geworden!</h2><button class="cz-btn cz-btn-primary" data-act="queueOk" type="button">Weiter</button>';
+    return '<h2 class="h2">Gerade ist ein Auto vor dir dran</h2>' +
+      '<p class="cz-lead">Es passt immer nur ein Auto ins Zelt. Bevor du deine Daten eingibst: So sieht es gerade aus.</p>' +
+      '<div class="cz-card wait-card"><div class="wait-big"><small>Dein Auto wäre dran ab ca.</small><b>' + hhmm(b.start) + ' Uhr</b><span>in ' + b.wait + ' Min · fertig ca. ' + hhmm(b.end) + ' Uhr</span></div>' +
+      (b.end > b.close ? '<p class="small" style="color:var(--danger);margin-top:8px;">Achtung: Das wird knapp – wir schließen um ' + esc(S.schliesst) + ' Uhr.</p>' : '') +
+      '<p class="small" style="margin-top:8px;">Die Zeit verschiebt sich, wenn der Kunde vor dir länger braucht. Wartezeit zahlst du nicht – deine Zeit läuft erst ab Start.</p></div>' +
+      '<div class="label">Was möchtest du tun?</div>' +
+      '<button class="choice" data-act="queueOk" type="button"><b>Anstellen &amp; Schlüssel abgeben</b><span>Du gehst einkaufen, wir starten automatisch ca. ' + hhmm(b.start) + ' Uhr.</span></button>' +
+      (canRes ? '<button class="choice" data-act="toRes" type="button"><b>Festen Termin reservieren · ' + euroS(S.resCents) + '</b><span>Such dir eine Uhrzeit aus, die dir passt. Die ' + euroS(S.resCents) + ' werden mit dem Pflegepreis verrechnet.</span></button>' : '') +
+      '<button class="choice ghost" data-act="home" type="button"><b>Später wiederkommen</b><span>„Heute im Zelt“ zeigt dir jederzeit, wann es frei ist.</span></button>';
+  }
 
   function belegungCard(withOwn){
     var now = Date.now(), open = todayAt(S.oeffnet, now), close = todayAt(S.schliesst, now);
@@ -706,7 +731,7 @@ function Kunde(){
   }
 
   function render(){
-    var v = { welcome: vWelcome, zeit: vZeit, daten: vDaten, auto: vAuto, schluessel: vSchluessel, find: vFind, status: vStatus, res: vRes, resok: vResOk }[st.step]();
+    var v = { welcome: vWelcome, zeit: vZeit, belegt: vBelegt, daten: vDaten, auto: vAuto, schluessel: vSchluessel, find: vFind, status: vStatus, res: vRes, resok: vResOk }[st.step]();
     var y = st._keepScroll ? window.scrollY : null;
     root.innerHTML = (DEMO ? '<div class="demo-bar">Demo-Modus – Daten nur in diesem Browser</div>' : '') + '<div class="cz-wrap">' + header() + v + '</div>';
     bind();
@@ -723,6 +748,7 @@ function Kunde(){
     on('[data-act="key"]', "click", function(){ st.key = !st.key; st._keepScroll = true; render(); });
     on('[data-act="find"]', "click", function(){ go("find"); });
     on('[data-act="toRes"]', "click", function(){ saveInputs(); go("res"); });
+    on('[data-act="queueOk"]', "click", function(){ st.queueOk = true; go("daten"); });
     on('[data-act="showRes"]', "click", function(){ go("resok"); });
     on("[data-rday]", "click", function(e, el){ saveInputs(); st.rDay = el.getAttribute("data-rday"); st.rTime = 0; watchDay(st.rDay); st._keepScroll = true; render(); });
     on("[data-rest]", "click", function(e, el){ saveInputs(); st.est = +el.getAttribute("data-rest"); st._keepScroll = true; render(); });
@@ -732,7 +758,7 @@ function Kunde(){
     on('[data-act="payRes"]', "click", payRes);
     ["#ccvRName","#ccvPlate","#ccvPhone"].forEach(function(sel){ var el = $(sel); if (el && st.step === "res") el.addEventListener("input", function(){ saveInputs(); var b = $('[data-act="payRes"]');
       if (b) b.disabled = !(st.rTime && normPlate(st.plate).length >= 4 && digits(st.phone).length >= 7 && st.rName.length > 1 && st.rAcc1 && st.rAcc2); }); });
-    on('[data-act="home"]', "click", function(){ go("welcome"); });
+    on('[data-act="home"]', "click", function(){ st.queueOk = false; go("welcome"); });
     on('[data-act="back"]', "click", function(){ var i = STEPS.indexOf(st.step); saveInputs(); go(STEPS[Math.max(0, i - 1)]); });
     on('[data-act="next"]', "click", next);
     on("[data-ba]", "click", function(e, el){ st.ba = el.getAttribute("data-ba"); st._keepScroll = true; render(); });
@@ -769,7 +795,7 @@ function Kunde(){
   function next(){
     saveInputs();
     if (st.step === "welcome") return go("zeit");
-    if (st.step === "zeit") return go("daten");
+    if (st.step === "zeit"){ if (!st.queueOk && busyInfo().busy) return go("belegt"); return go("daten"); }
     if (st.step === "daten"){
       if (normPlate(st.plate).length < 4){ st.err = "Bitte gib ein gültiges Kennzeichen ein."; return render(); }
       if (digits(st.phone).length < 7){ st.err = "Bitte gib eine gültige Handynummer ein."; return render(); }
@@ -822,7 +848,7 @@ function Kunde(){
   }
   function reset(){
     if (unsubJob) unsubJob(); unsubJob = null;
-    st = Object.assign(st, { step: "welcome", plate: "", phone: "", prefs: [], note: "", acc1: false, acc2: false, val: false, key: false, err: "", jobId: null, job: null, confirmStop: false });
+    st = Object.assign(st, { step: "welcome", queueOk: false, plate: "", phone: "", prefs: [], note: "", acc1: false, acc2: false, val: false, key: false, err: "", jobId: null, job: null, confirmStop: false });
     render();
   }
 
