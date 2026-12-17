@@ -449,7 +449,7 @@ function Kunde(){
       '<p>Die Zeit läuft, bis du in der App auf Stopp drückst oder wir den Stopp setzen, wenn du am Fahrzeug bist. Nach dem Stopp werden keine Arbeiten mehr durchgeführt.</p>' +
       '<p>Ab dem Stopp hast du ' + S.graceMin + ' Minuten Zeit, dein Fahrzeug abzuholen und zu bezahlen. Danach berechnen wir je angefangene ' + S.blockMin + ' Minuten ' + euroS(S.blockCents) + ' Standgebühr.</p></div></details>' +
     '<details class="cz-legal"><summary>Schlüssel & Fahrzeug</summary><div>' +
-      '<p>Die Schlüsselübergabe wird von dir und von uns in der App bestätigt. Wir verwahren den Schlüssel und geben ihn nur an dich zurück, wenn du Kennzeichen und deinen Code (letzte 4 Ziffern deiner Handynummer) nennst.</p>' +
+      '<p>Wir nehmen deinen Schlüssel erst an, wenn dein Fahrzeug im Zelt steht und die Pflege beginnt – vorher bewahren wir keine Schlüssel auf. Die Schlüsselübergabe wird von dir und von uns in der App bestätigt. Wir verwahren den Schlüssel und geben ihn nur an dich zurück, wenn du Kennzeichen und deinen Code (letzte 4 Ziffern deiner Handynummer) nennst.</p>' +
       '<p>Das Fahrzeug wird höchstens auf dem Parkplatzgelände zum Zelt und zurück rangiert und nicht im öffentlichen Straßenverkehr bewegt.</p></div></details>' +
     '<details class="cz-legal"><summary>Wertsachen & Haftung</summary><div>' +
       '<p>Bitte nimm Wertsachen (Geld, Papiere, Elektronik) vor der Abgabe aus dem Fahrzeug. Weise uns bitte bei der Übergabe auf bekannte Vorschäden hin.</p>' +
