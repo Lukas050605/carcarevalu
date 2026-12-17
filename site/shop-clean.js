@@ -333,12 +333,12 @@ function Kunde(){
     if (idx >= 0){ p = '<div class="progress">'; for (var i = 0; i < STEPS.length; i++) p += '<i class="' + (i <= idx ? "on" : "") + '"></i>'; p += "</div>"; }
     var right = (st.step === "welcome") ? '<button class="chip-btn" data-act="find" type="button">Status</button>' :
                 (idx > 0 && !(st.step === "schluessel" && st.jobId)) ? '<button class="chip-btn" data-act="back" type="button">← Zurück</button>' : "";
-    return '<div class="top"><div class="cz-logo">CCV</div><div class="top-t"><b>CCV Shop &amp; Clean</b><span>Pop-up-Zelt · ' + esc(CFG.standort) + '</span></div>' + right + '</div>' + p;
+    return '<div class="top"><div class="cz-logo"><img src="/favicon.svg" alt="" width="40" height="40"></div><div class="top-t"><b>CCV Shop &amp; Clean</b><span>Pop-up-Zelt · ' + esc(CFG.standort) + '</span></div>' + right + '</div>' + p;
   }
 
   function vWelcome(){
     return '' +
-    '<div class="cz-hero"><img class="hero-pic" src="' + img(IMG.hero) + '" alt=""><div class="eyebrow">Pop-up · ' + esc(CFG.standort) + '</div><h1 class="h1">Herzlich willkommen bei CCV Shop &amp; Clean</h1>' +
+    '<div class="cz-hero"><img class="hero-pic" src="/ccv-intro/assets/shop-clean.webp" alt="Offener Kofferraum mit Einkaufstüte" width="924" height="616"><div class="eyebrow">Pop-up · ' + esc(CFG.standort) + '</div><h1 class="h1">Herzlich willkommen bei <em>Shop &amp; Clean</em></h1>' +
     '<p class="cz-lead">Du gehst einkaufen – wir pflegen in der Zeit den Innenraum deines Autos.</p>' +
     (CFG.premiere && Date.now() < new Date(CFG.premiere).getTime() ? '<div class="premiere">' + esc(CFG.premiereText) + '</div>' : '') +
     '<div class="price-row"><div class="price-box"><span>pro Minute</span><b>' + euro(S.rateCents) + '</b></div>' +
@@ -826,7 +826,7 @@ function Team(){
   }
 
   function vLogin(){
-    return '<div class="top"><div class="cz-logo">CCV</div><div class="top-t"><b>CCV Shop &amp; Clean</b><span>Team-Login</span></div></div>' +
+    return '<div class="top"><div class="cz-logo"><img src="/favicon.svg" alt="" width="40" height="40"></div><div class="top-t"><b>CCV Shop &amp; Clean</b><span>Team-Login</span></div></div>' +
       '<div class="cz-card"><div class="field" style="margin-top:0"><label for="ccvMail">E-Mail</label><input id="ccvMail" type="email" autocomplete="username" value="' + esc(CFG.adminEmail) + '"></div>' +
       '<div class="field"><label for="ccvPw">Passwort</label><input id="ccvPw" type="password" autocomplete="current-password"></div>' +
       (err ? '<div class="err">' + esc(err) + '</div>' : '') +
@@ -883,7 +883,7 @@ function Team(){
     var mins = paid.reduce(function(s,j){ return s + (j.workMin || 0); }, 0);
     var sec = function(title, arr, fn, emptyTxt){ return '<div class="label">' + title + (arr.length ? " (" + arr.length + ")" : "") + '</div>' + (arr.length ? arr.map(fn).join("") : '<div class="empty">' + emptyTxt + '</div>'); };
 
-    return '<div class="top"><div class="cz-logo">CCV</div><div class="top-t"><b>Shop &amp; Clean · Kasse</b><span>' + esc(CFG.standort) + ' · ' + euro(S.rateCents) + '/Min</span></div>' +
+    return '<div class="top"><div class="cz-logo"><img src="/favicon.svg" alt="" width="40" height="40"></div><div class="top-t"><b>Shop &amp; Clean · Kasse</b><span>' + esc(CFG.standort) + ' · ' + euro(S.rateCents) + '/Min</span></div>' +
       '<button class="chip-btn" data-act="settings" type="button">⚙︎</button>' + (DEMO ? "" : '<button class="chip-btn" data-act="logout" type="button">Logout</button>') + '</div>' +
       (err ? '<div class="err">' + esc(err) + '</div>' : '') +
       '<div class="stats"><div class="cz-stat"><small>Umsatz heute</small><b>' + euro(sum) + '</b></div><div class="cz-stat"><small>Autos</small><b>' + paid.length + '</b></div><div class="cz-stat"><small>Ø €/Std</small><b>' + (mins ? euroS(Math.round(sum / mins * 60 / 100) * 100) : "–") + '</b></div></div>' +

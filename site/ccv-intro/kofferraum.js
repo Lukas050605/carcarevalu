@@ -44,8 +44,12 @@
   }
 
   function go(href) {
-    try { if (window.top !== window) { window.top.location.href = href; return; } } catch {}
-    location.href = href;
+    /* Auf derselben Domain bleiben (www / Vorschau), damit die Shop & Clean-Seite den Übergang fortsetzt */
+    let w = window;
+    try { if (window.top !== window && window.top.location.origin) w = window.top; } catch {}
+    const u = new URL(href);
+    try { w.sessionStorage.setItem('ccv-vom-kofferraum', String(Date.now())); } catch {}
+    w.location.href = w.location.origin + u.pathname + u.search + u.hash;
   }
 
   tile.addEventListener('click', e => {

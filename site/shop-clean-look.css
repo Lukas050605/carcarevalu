@@ -1,0 +1,81 @@
+/* CCV Shop & Clean – Optik passend zum CarCareValu-Intro (Creme, Gold, Manrope + Bodoni kursiv) */
+@font-face{font-family:Bodoni;font-weight:400;font-style:italic;font-display:swap;src:url(ccv-intro/assets/bodoni-i.woff2) format("woff2")}
+
+body{background:#f8f6f0}
+main#inhalt{background:radial-gradient(ellipse 80% 40% at 50% 0,#fffdf9 0,transparent 70%),#f8f6f0}
+.sc-page{max-width:600px!important;padding:clamp(18px,3vw,40px) 14px 64px!important}
+.sc-page #ccv-zelt{box-shadow:none!important}
+
+#ccv-zelt{
+  --bg:#f8f6f0;--surface:#fffdf8;--surface-2:#f3efe6;--ink:#191813;--ink-soft:#5c5444;--ink-faint:#8c8373;
+  --accent:#967039;--accent-deep:#6e5126;--accent-wash:#f3e9d6;--gold:#dabb80;--money:#86622e;--money-wash:#f5ecdc;
+  --line:rgba(78,55,18,.14);--shadow:0 18px 40px -28px rgba(46,33,12,.45);
+  background:transparent;border-radius:0;font-family:Manrope,'Helvetica Neue',Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+#ccv-zelt h1,#ccv-zelt h2,#ccv-zelt .cz-h1,#ccv-zelt .h1,#ccv-zelt .h2{font-family:Manrope,Arial,sans-serif}
+#ccv-zelt .cz-wrap{padding:0 0 28px}
+#ccv-zelt em{font:italic 400 1.1em/1 Bodoni,Georgia,serif;letter-spacing:-.04em;color:var(--accent)}
+
+/* Kopf der App */
+#ccv-zelt .top{padding:4px 0 14px;gap:12px}
+#ccv-zelt .cz-logo{width:42px;height:42px;border-radius:12px;background:none;overflow:hidden;box-shadow:0 6px 14px -8px rgba(25,24,19,.6)}
+#ccv-zelt .cz-logo img{width:100%;height:100%;display:block}
+#ccv-zelt .top-t b{font-size:16px;letter-spacing:-.02em}
+#ccv-zelt .top-t span{font-weight:500;color:var(--ink-faint)}
+#ccv-zelt .chip-btn{background:transparent;border-color:rgba(78,55,18,.22);color:var(--ink);font-weight:700}
+#ccv-zelt .progress{gap:6px;margin:0 0 20px}
+#ccv-zelt .progress i{height:3px;background:rgba(78,55,18,.12)}
+#ccv-zelt .progress i.on{background:linear-gradient(90deg,#b8935a,#dfc593)}
+
+/* Hero: Kofferraum-Foto, schließt an die Animation im Intro an */
+#ccv-zelt .cz-hero{background:#0d0c0a;border-radius:24px;padding:0 24px 24px;box-shadow:0 30px 60px -34px rgba(13,12,10,.75)}
+#ccv-zelt .cz-hero .hero-pic{width:calc(100% + 48px);height:auto;margin:0 -24px -34px;aspect-ratio:924/560;object-position:62% 40%;
+  -webkit-mask-image:linear-gradient(180deg,#000 62%,transparent 98%);mask-image:linear-gradient(180deg,#000 62%,transparent 98%)}
+#ccv-zelt .cz-hero .eyebrow{display:flex;align-items:center;gap:10px;font:700 10.5px/1 Manrope,sans-serif;letter-spacing:.24em;color:#e2c38c}
+#ccv-zelt .cz-hero .eyebrow::before{content:"";width:26px;height:1px;background:#b69967}
+#ccv-zelt .cz-hero .h1{font-size:clamp(28px,6.4vw,36px);line-height:1.1;letter-spacing:-.045em;margin-top:10px}
+#ccv-zelt .cz-hero .h1 em{color:#e2c38c;white-space:nowrap}
+#ccv-zelt .cz-hero .cz-lead{font-weight:500;color:rgba(255,250,240,.78);margin-top:10px;font-size:15px}
+#ccv-zelt .premiere{background:linear-gradient(108deg,#dfc593,#d2b37d);color:#211a0d;font-weight:700;letter-spacing:-.01em;padding:8px 14px;margin-top:16px;box-shadow:inset 0 0 0 1px #bda67252}
+#ccv-zelt .price-row{gap:10px;margin-top:18px}
+#ccv-zelt .price-box{background:rgba(255,255,255,.04);border:1px solid rgba(226,195,140,.22);border-radius:16px;padding:12px 14px;backdrop-filter:blur(6px)}
+#ccv-zelt .price-box span{font-weight:600;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,250,240,.6);opacity:1}
+#ccv-zelt .price-box b{font:700 24px/1.2 Manrope,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:#e2c38c;margin-top:4px}
+
+/* Abschnitts-Überschriften wie „Mobile Fahrzeugpflege“ im Intro */
+#ccv-zelt .label{display:flex;align-items:center;gap:10px;font-size:10.5px;letter-spacing:.24em;color:#86622e;margin:30px 0 12px 2px}
+#ccv-zelt .label::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(182,153,103,.55),transparent)}
+
+/* Karten, Schritte, Hinweise */
+#ccv-zelt .cz-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:var(--shadow)}
+#ccv-zelt .cz-mono{font-family:Manrope,sans-serif;font-weight:700;color:var(--accent);letter-spacing:-.01em}
+#ccv-zelt .step::before{background:linear-gradient(135deg,#f1e2c4,#e2c995);color:#4d3814;box-shadow:inset 0 0 0 1px rgba(150,112,57,.25)}
+#ccv-zelt .warn{background:linear-gradient(180deg,#f7eedd,#f3e7d0);border:1px solid rgba(150,112,57,.16);border-radius:16px;color:#5f4419;font-weight:500}
+#ccv-zelt .warn b{color:#3f2c0d}
+#ccv-zelt details.cz-legal{border-radius:16px;background:var(--surface)}
+#ccv-zelt details.cz-legal summary{font-weight:700;letter-spacing:-.01em}
+#ccv-zelt details.cz-legal summary::after{color:var(--accent)}
+#ccv-zelt .check{border-radius:16px;border-width:1px;background:var(--surface)}
+#ccv-zelt .check .box{border-radius:7px;border-color:rgba(78,55,18,.35)}
+#ccv-zelt .chip{border-width:1px;background:var(--surface);font-weight:700}
+#ccv-zelt .chip[aria-pressed="true"]{background:#191813;border-color:#191813;color:#f1d49e}
+
+/* Buttons im Stil von „Termin buchen“ */
+#ccv-zelt .cz-btn{border-radius:16px;font-weight:700;letter-spacing:-.01em;transition:transform .3s cubic-bezier(.2,.7,.25,1),filter .3s,box-shadow .3s}
+#ccv-zelt .cz-btn-primary{background:linear-gradient(108deg,#dfc593,#d2b37d);color:#211a0d;box-shadow:inset 0 0 0 1px #bda67252,0 12px 26px -16px rgba(132,94,40,.7)}
+#ccv-zelt .cz-btn-primary:not([disabled]):hover{transform:translateY(-2px);filter:brightness(1.04)}
+#ccv-zelt .cz-btn-primary:active{background:linear-gradient(108deg,#d6ba86,#c8a871)}
+#ccv-zelt .cz-btn-primary[disabled]{background:#e7e1d5;color:#9a9182;box-shadow:none}
+#ccv-zelt .cz-btn-secondary{background:var(--surface);border-color:rgba(78,55,18,.18);font-weight:700}
+#ccv-zelt .cz-btn-link{color:var(--accent);text-underline-offset:3px}
+#ccv-zelt .demo-bar{border-radius:12px}
+
+/* Weiterführung der Kofferraum-Animation: Creme blendet aus, Foto zoomt sanft zurück */
+html.vom-kofferraum body::after{content:"";position:fixed;inset:0;z-index:100;background:#f8f6f0;pointer-events:none;animation:scVeil .9s .05s cubic-bezier(.3,0,.2,1) both}
+html.vom-kofferraum #ccv-zelt .hero-pic{animation:scPic 1.3s cubic-bezier(.2,.7,.25,1) both}
+html.vom-kofferraum #ccv-zelt .cz-hero > :not(.hero-pic),html.vom-kofferraum #ccv-zelt .cz-wrap > :not(.cz-hero):not(.top){animation:scUp .8s .45s cubic-bezier(.2,.7,.25,1) both}
+@keyframes scVeil{to{opacity:0;visibility:hidden}}
+@keyframes scPic{from{transform:scale(1.35);transform-origin:75% 55%;filter:blur(2px)}to{transform:none;filter:none}}
+@keyframes scUp{from{opacity:0;transform:translateY(14px)}}
+@media (prefers-reduced-motion:reduce){html.vom-kofferraum body::after,html.vom-kofferraum #ccv-zelt *{animation:none!important}}
