@@ -322,7 +322,8 @@ function Kunde(){
     unsubJob = store.job(id, function(j){
       if (!j){ st.job = null; return render(); }
       st.job = j;
-      if (j.status === "bezahlt" || j.status === "storniert") lsSet(MY, { id: id, until: Date.now() + 2*3600000 });
+      // Bezahlt oder abgebrochen: Auftrag ist abgeschlossen – beim nächsten Öffnen startet die App direkt neu
+      if (j.status === "bezahlt" || j.status === "storniert") lsSet(MY, null);
       if (st.step === "schluessel" && j.status !== "angemeldet") st.step = "status";
       render();
     });
@@ -647,7 +648,8 @@ function Kunde(){
         '<p class="small center" style="margin-top:10px;">Am Auto wird nichts mehr gemacht. Bezahlung mit Karte oder bar am Zelt.</p>';
     }
     return plate + '<div class="meter"><div class="ml">Danke!</div><div class="mt" style="font-size:34px;">Bezahlt</div><div class="mp">' + euro(c.total) + '</div><div class="ms">Gute Fahrt – bis zum nächsten Einkauf!</div></div>' +
-      '<button class="cz-btn cz-btn-secondary" data-act="leave" type="button">Fertig</button>';
+      '<button class="cz-btn cz-btn-primary" data-act="leave" type="button">Neue Pflege starten</button>' +
+      '<p class="small center" style="margin-top:8px;">Du kannst direkt den nächsten Termin machen – auch für ein anderes Auto.</p>';
   }
 
   function render(){
