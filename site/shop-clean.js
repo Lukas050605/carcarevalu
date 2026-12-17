@@ -644,6 +644,14 @@ function Kunde(){
       '<button class="cz-btn-link" data-act="home" type="button">Zurück zum Start</button>';
   }
 
+  /* Solange der Mindestbetrag gilt, erklären, ab wann der Preis pro Minute steigt */
+  function minNote(j){
+    var ab = Math.ceil(S.minCents / S.rateCents);              // z. B. 2500 / 90 → ab Minute 28
+    var min = Math.floor((Date.now() - j.startedAt) / 60000);
+    if (min >= ab) return euro(S.rateCents) + ' pro Minute';
+    return 'Mindestbetrag – ab Minute ' + ab + ' kommen ' + euro(S.rateCents) + ' pro Minute dazu';
+  }
+
   function vStatus(){
     var j = st.job;
     if (!j) return '<div class="empty" style="margin-top:20px;">Auftrag wird geladen…</div><button class="cz-btn-link" data-act="leave" type="button">Neuen Auftrag starten</button>';
@@ -655,6 +663,7 @@ function Kunde(){
     if (j.status === "laeuft"){
       return plate + '<div class="meter"><div class="ml"><span class="live-dot"></span>Wir pflegen dein Auto</div>' +
         '<div class="mt" id="ccvT">' + clock(Date.now() - j.startedAt) + '</div><div class="mp" id="ccvP">' + euro(c.total) + '</div>' +
+        '<div class="ms min-note" id="ccvPN">' + minNote(j) + '</div>' +
         '<div class="ms">Start ' + hhmm(j.startedAt) + ' · geplant zurück ca. ' + hhmm(j.startedAt + j.estMin*60000) + '</div>' + prefs + (j.prefs && j.prefs.length > 1 ? '<div class="ms" style="margin-top:6px;font-size:12px;">Wir arbeiten in dieser Reihenfolge, so weit die Zeit reicht.</div>' : '') + '</div>' +
         (st.confirmStop ?
           '<div class="cz-card" style="margin-top:14px;"><b>Wirklich stoppen?</b><p class="small" style="margin-top:4px;">Ab dann wird nichts mehr gemacht und du hast ' + S.graceMin + ' Min Zeit zum Abholen und Bezahlen.</p>' +
@@ -803,7 +812,7 @@ function Kunde(){
   setInterval(function(){
     var j = st.job; if (st.step !== "status" || !j) return;
     var c = calc(j, S);
-    if (j.status === "laeuft"){ var t = $("#ccvT"), p = $("#ccvP"); if (t) t.textContent = clock(Date.now() - j.startedAt); if (p) p.textContent = euro(c.total); }
+    if (j.status === "laeuft"){ var t = $("#ccvT"), p = $("#ccvP"), pn = $("#ccvPN"); if (t) t.textContent = clock(Date.now() - j.startedAt); if (p) p.textContent = euro(c.total); if (pn) pn.innerHTML = minNote(j); }
     if (j.status === "gestoppt"){
       var g = $("#ccvG"), m = root.querySelector(".meter");
       var wasOver = m && m.classList.contains("over");
