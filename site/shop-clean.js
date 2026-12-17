@@ -336,11 +336,10 @@ function Kunde(){
       '<p class="cz-lead">Es passt immer nur ein Auto ins Zelt. Bevor du deine Daten eingibst: So sieht es gerade aus.</p>' +
       '<div class="cz-card wait-card"><div class="wait-big"><small>Dein Auto wäre dran ab ca.</small><b>' + hhmm(b.start) + ' Uhr</b><span>in ' + b.wait + ' Min · fertig ca. ' + hhmm(b.end) + ' Uhr</span></div>' +
       (b.end > b.close ? '<p class="small" style="color:var(--danger);margin-top:8px;">Achtung: Das wird knapp – wir schließen um ' + esc(S.schliesst) + ' Uhr.</p>' : '') +
-      '<p class="small" style="margin-top:8px;">Die Zeit verschiebt sich, wenn der Kunde vor dir länger braucht. Wartezeit zahlst du nicht – deine Zeit läuft erst ab Start.</p></div>' +
+      '<p class="small" style="margin-top:8px;">Die Zeit verschiebt sich, wenn der Kunde vor dir länger braucht. Den Schlüssel nehmen wir erst an, wenn der Platz frei ist.</p></div>' +
       '<div class="label">Was möchtest du tun?</div>' +
-      '<button class="choice" data-act="queueOk" type="button"><b>Anstellen &amp; Schlüssel abgeben</b><span>Du gehst einkaufen, wir starten automatisch ca. ' + hhmm(b.start) + ' Uhr.</span></button>' +
       (canRes ? '<button class="choice" data-act="toRes" type="button"><b>Festen Termin reservieren · ' + euroS(S.resCents) + '</b><span>Such dir eine Uhrzeit aus, die dir passt. Die ' + euroS(S.resCents) + ' werden mit dem Pflegepreis verrechnet.</span></button>' : '') +
-      '<button class="choice ghost" data-act="home" type="button"><b>Später wiederkommen</b><span>„Heute im Zelt“ zeigt dir jederzeit, wann es frei ist.</span></button>';
+      '<button class="choice ghost" data-act="home" type="button"><b>Später wiederkommen</b><span>Schau einfach wieder rein – „Heute im Zelt“ zeigt dir jederzeit, wann es frei ist.</span></button>';
   }
 
   function belegungCard(withOwn){
@@ -603,7 +602,7 @@ function Kunde(){
       var busyTo = 0, nowK = Date.now();
       if (B && B.bars && B.updatedAt > nowK - 15 * 60000) B.bars.forEach(function(b){ if (b.k === "laeuft" || b.k === "gestoppt") busyTo = Math.max(busyTo, b.to); });
       return '<h2 class="h2">Schlüsselübergabe</h2><p class="cz-lead">Gib deinen Schlüssel einem CCV-Mitarbeiter am Zelt. Beide Seiten bestätigen die Übergabe.</p>' +
-        (busyTo > nowK + 60000 ? '<div class="warn" style="margin-top:12px;"><b>Gerade steht noch ein Auto im Zelt.</b> Du kannst den Schlüssel trotzdem abgeben – deine Zeit startet erst, wenn wir mit deinem Auto beginnen (ca. ' + hhmm(busyTo) + ' Uhr). Die Wartezeit zahlst du nicht.</div>' : '') + keySvg +
+        (busyTo > nowK + 60000 ? '<div class="warn" style="margin-top:12px;"><b>Gerade steht noch ein Auto im Zelt.</b> Bitte gib deinen Schlüssel erst ab, wenn der Platz frei ist (ca. ' + hhmm(busyTo) + ' Uhr).</div>' : '') + keySvg +
         '<div class="cz-card center"><div class="plate-badge"><i>D</i><span>' + esc(st.plate.toUpperCase()) + '</span></div>' +
         '<div class="small" style="margin-top:8px;">ca. ' + st.est + ' Min · ' + (st.prefs.length ? st.prefs.map(function(z,i){ return (i+1) + ". " + zoneLabel(z); }).join(", ") : "keine Vorgabe") + '</div>' +
         (st.prefs.length ? '<div class="small" style="margin-top:4px;">Reihenfolge = Priorität. Was die Zeit nicht hergibt, bleibt offen.</div>' : '') + '</div>' +
@@ -958,8 +957,8 @@ function Team(){
           '<button class="cz-btn cz-btn-secondary" data-start="' + j.id + '" data-force="1" type="button">Trotzdem jetzt starten</button>'
         : (placeFree()
           ? '<button class="cz-btn cz-btn-primary" data-start="' + j.id + '" type="button">Schlüssel erhalten – Zeit starten</button>'
-          : '<button class="cz-btn cz-btn-primary" data-key="' + j.id + '" type="button">Schlüssel erhalten – in Warteschlange</button>' +
-            '<p class="small" style="margin-top:6px;">Der Platz ist belegt. Die Zeit startet automatisch, sobald das Auto davor fertig ist' + (queueStart(j.id) ? ' (ca. ' + hhmm(queueStart(j.id)) + ' Uhr)' : '') + '.</p>')) +
+          : '<p class="small" style="margin-top:6px;">⏳ Platz ist belegt. Schlüssel erst annehmen, wenn dieses Auto im Zelt steht' + (queueStart(j.id) ? ' (frei ca. ' + hhmm(queueStart(j.id)) + ' Uhr)' : '') + '.</p>' +
+            '<button class="cz-btn cz-btn-secondary" data-start="' + j.id + '" data-force="1" type="button">Auto steht im Zelt – Schlüssel erhalten, Zeit starten</button>')) +
       '<button class="cz-btn-link" data-reject="' + j.id + '" type="button" style="color:var(--danger);padding-top:8px;">Ablehnen</button></div>';
   }
   function cardRunning(j){
@@ -1048,7 +1047,7 @@ function Team(){
     on("[data-start]", "click", function(e, el){
       var id = el.getAttribute("data-start"), j = jobs.find(function(x){ return x.id === id; }); if (!j) return;
       if (!placeFree() && !el.getAttribute("data-force")) return;
-      if (el.getAttribute("data-force") && !confirm("Es steht schon ein Auto im Zelt. Trotzdem jetzt die Zeit für " + j.plate + " starten?")) return;
+      if (el.getAttribute("data-force") && !confirm("Laut Plan steht noch ein anderes Auto im Zelt. Steht " + j.plate + " schon im Zelt und soll die Zeit jetzt starten?")) return;
       startJob(j, Date.now());
     });
     on("[data-key]", "click", function(e, el){ store.update(el.getAttribute("data-key"), { keyStaffAt: Date.now() }); });
