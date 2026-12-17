@@ -72,10 +72,48 @@ main#inhalt{background:radial-gradient(ellipse 80% 40% at 50% 0,#fffdf9 0,transp
 #ccv-zelt .demo-bar{border-radius:12px}
 
 /* Weiterführung der Kofferraum-Animation: Creme blendet aus, Foto zoomt sanft zurück */
-html.vom-kofferraum body::after{content:"";position:fixed;inset:0;z-index:100;background:#f8f6f0;pointer-events:none;animation:scVeil .9s .05s cubic-bezier(.3,0,.2,1) both}
+html.vom-kofferraum body::after{content:"";position:fixed;inset:0;z-index:100;pointer-events:none;background:linear-gradient(180deg,rgba(13,12,10,.15),rgba(13,12,10,.55)),url(images/kofferraum-innen.webp) 62% 45%/cover no-repeat #0d0c0a;animation:scVeil 1s .1s cubic-bezier(.3,0,.2,1) both}
 html.vom-kofferraum #ccv-zelt .hero-pic{animation:scPic 1.3s cubic-bezier(.2,.7,.25,1) both}
 html.vom-kofferraum #ccv-zelt .cz-hero > :not(.hero-pic),html.vom-kofferraum #ccv-zelt .cz-wrap > :not(.cz-hero):not(.top){animation:scUp .8s .45s cubic-bezier(.2,.7,.25,1) both}
 @keyframes scVeil{to{opacity:0;visibility:hidden}}
 @keyframes scPic{from{transform:scale(1.35);transform-origin:75% 55%;filter:blur(2px)}to{transform:none;filter:none}}
 @keyframes scUp{from{opacity:0;transform:translateY(14px)}}
 @media (prefers-reduced-motion:reduce){html.vom-kofferraum body::after,html.vom-kofferraum #ccv-zelt *{animation:none!important}}
+
+/* Breite Ansicht am PC: Startseite der App zweispaltig, Hero quer */
+#ccv-zelt .cz-wrap{max-width:none}
+.sc-page{transition:max-width .3s}
+@media (min-width:900px){
+  .sc-page{max-width:760px!important}
+  .sc-page:has(.sc-grid){max-width:1180px!important;padding-inline:32px!important}
+  .sc-page:has(.sc-grid) .demo-bar{max-width:none}
+  #ccv-zelt .cz-hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:44px;padding:0 44px 0 0;align-content:center;min-height:440px;border-radius:28px}
+  #ccv-zelt .cz-hero .hero-pic{grid-column:1;grid-row:1 / span 6;width:100%;height:100%!important;aspect-ratio:auto;margin:0;object-position:60% 50%;
+    -webkit-mask-image:linear-gradient(90deg,#000 70%,transparent);mask-image:linear-gradient(90deg,#000 70%,transparent)}
+  #ccv-zelt .cz-hero > :not(.hero-pic){grid-column:2}
+  #ccv-zelt .cz-hero .eyebrow{margin-top:48px}
+  #ccv-zelt .cz-hero .h1{font-size:clamp(36px,3.4vw,46px)}
+  #ccv-zelt .cz-hero .cz-lead{font-size:16.5px;max-width:34ch}
+  #ccv-zelt .cz-hero .premiere{justify-self:start}
+  #ccv-zelt .cz-hero .price-row{margin-bottom:48px}
+  #ccv-zelt .sc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 36px;align-items:start}
+  #ccv-zelt .sc-col > .label:first-child{margin-top:36px}
+  #ccv-zelt .ba img{aspect-ratio:4/3;object-fit:cover}
+}
+@media (min-width:1200px){
+  #ccv-zelt .sc-grid{gap:0 48px}
+}
+
+/* Hintergrund: Blick aus dem Kofferraum – die Seite liegt „im“ Kofferraum, in den die Intro-Animation hineinzoomt */
+main#inhalt{position:relative;isolation:isolate;background:#0d0c0a}
+main#inhalt::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(13,12,10,.15),rgba(13,12,10,.55)),url(images/kofferraum-innen.webp) 62% 45%/cover no-repeat}
+.sc-page #ccv-zelt{background:rgba(248,246,240,.9);-webkit-backdrop-filter:blur(18px) saturate(1.1);backdrop-filter:blur(18px) saturate(1.1);
+  border-radius:28px;padding:18px 16px 8px;box-shadow:0 40px 80px -40px rgba(0,0,0,.8),inset 0 0 0 1px rgba(255,255,255,.35)!important}
+@media (max-width:899px){.sc-page{padding-inline:8px!important}.sc-page #ccv-zelt{padding:14px 12px 6px;border-radius:24px}}
+@media (min-width:900px){
+  .sc-page{padding-top:56px!important;padding-bottom:96px!important}
+  .sc-page #ccv-zelt{padding:30px 34px 14px}
+}
+html.vom-kofferraum main#inhalt::before{animation:scBg 1.4s cubic-bezier(.2,.7,.25,1) both}
+@keyframes scBg{from{transform:scale(1.12)}}

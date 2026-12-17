@@ -26,7 +26,8 @@
     -webkit-mask:url(assets/heckklappe.webp) 0 0/100% 100% no-repeat;mask:url(assets/heckklappe.webp) 0 0/100% 100% no-repeat}
   .ks-lid{position:absolute;left:40.69%;top:7.31%;width:59.31%;height:74.84%;transform-origin:50% 0;
     background:url(assets/heckklappe.webp) 0 0/100% 100% no-repeat;backface-visibility:hidden;will-change:transform}
-  .ks-veil{position:absolute;inset:0;background:#f8f6f0;opacity:0}`;
+  .ks-veil{position:absolute;inset:0;opacity:0;
+    background:linear-gradient(180deg,rgba(13,12,10,.15),rgba(13,12,10,.55)),url(/images/kofferraum-innen.webp) 62% 45%/cover no-repeat #0d0c0a}`;
 
   let busy = false;
 
@@ -111,11 +112,11 @@
       {transform: mv(0) + 'scale(1.06)', filter: 'blur(0px)'},
       {transform: mv(0) + 'scale(1.1)', filter: 'blur(0px)', offset: .46},
       {transform: mv(.55) + 'scale(1.6)', filter: 'blur(0px)', offset: .7},
-      {transform: mv(1) + 'scale(2.5)', filter: 'blur(1.5px)'}
+      {transform: mv(1) + 'scale(2.5)', filter: 'blur(6px)'}
     ], {duration: 2500, easing: 'cubic-bezier(.5,0,.4,1)', fill: 'both'});
-    /* 4. Weich in die Shop & Clean-Seite überblenden */
+    /* 4. Weich in den unscharfen Kofferraum überblenden – genau so beginnt die Shop & Clean-Seite */
     box.querySelector('.ks-veil').animate([{opacity: 0}, {opacity: 1}],
-      {duration: 420, delay: 2150, easing: 'ease-in', fill: 'both'})
+      {duration: 520, delay: 2000, easing: 'ease-in-out', fill: 'both'})
       .finished.then(() => { clearTimeout(fallback); go(href); }, () => {});
   }
 

@@ -344,6 +344,7 @@ function Kunde(){
     '<div class="price-row"><div class="price-box"><span>pro Minute</span><b>' + euro(S.rateCents) + '</b></div>' +
     '<div class="price-box"><span>Mindestbetrag</span><b>' + euroS(S.minCents) + '</b></div></div></div>' +
 
+    '<div class="sc-grid"><div class="sc-col">' +
     '<div class="label">Was du bekommst</div>' +
     '<div class="cz-card cz-get">' +
       '<p class="get-lead"><b>Du kaufst Zeit, keine feste Leistung:</b> Je länger du einkaufst, desto mehr schaffen wir – und desto besser wird das Ergebnis.</p>' +
@@ -364,6 +365,7 @@ function Kunde(){
       '<div class="step"><div><b>Stopp drücken & abholen</b><span>Wenn du fertig bist, drückst du in der App auf Stopp.</span></div></div>' +
     '</div></div>' +
 
+    '</div><div class="sc-col">' +
     '<div class="label">So sieht’s danach aus</div>' +
     '<div class="cz-chips ba-switch">' + ["kofferraum","fussraum"].map(function(k){ return '<button class="chip" data-ba="' + k + '" type="button" aria-pressed="' + (st.ba === k) + '">' + (k === "kofferraum" ? "Kofferraum" : "Fußraum") + '</button>'; }).join("") + '</div>' +
     '<div class="ba"><figure><img src="' + img(IMG.ba[st.ba][0]) + '" alt="Vorher" loading="lazy"><figcaption>Vorher</figcaption></figure>' +
@@ -378,7 +380,8 @@ function Kunde(){
     '<button class="check" data-act="acc1" type="button" aria-pressed="' + st.acc1 + '"><span class="box">' + (st.acc1 ? "✓" : "") + '</span><span class="t">Ich habe die Bedingungen gelesen und bin einverstanden.</span></button>' +
     '<button class="check" data-act="acc2" type="button" aria-pressed="' + st.acc2 + '"><span class="box">' + (st.acc2 ? "✓" : "") + '</span><span class="t">Ich habe die Datenschutzhinweise gelesen. Kennzeichen und Handynummer dürfen für diesen Auftrag gespeichert werden.</span></button>' +
     '<button class="cz-btn cz-btn-primary" data-act="next" type="button"' + (st.acc1 && st.acc2 ? "" : " disabled") + '>Los geht’s</button>' +
-    '<button class="cz-btn-link" data-act="find" type="button">Auto schon abgegeben? Status ansehen</button>';
+    '<button class="cz-btn-link" data-act="find" type="button">Auto schon abgegeben? Status ansehen</button>' +
+    '</div></div>';
   }
 
   function czLegal(){
