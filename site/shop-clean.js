@@ -338,7 +338,7 @@ function Kunde(){
 
   function vWelcome(){
     return '' +
-    '<div class="cz-hero"><img class="hero-pic" src="/ccv-intro/assets/shop-clean.webp" alt="Offener Kofferraum mit Einkaufstüte" width="924" height="616"><div class="eyebrow">Pop-up · ' + esc(CFG.standort) + '</div><h1 class="h1">Herzlich willkommen bei <em>Shop &amp; Clean</em></h1>' +
+    '<div class="cz-hero"><div class="eyebrow">Pop-up · ' + esc(CFG.standort) + '</div><h1 class="h1">Herzlich willkommen bei <em>Shop &amp; Clean</em></h1>' +
     '<p class="cz-lead">Du gehst einkaufen – wir pflegen in der Zeit den Innenraum deines Autos.</p>' +
     (CFG.premiere && Date.now() < new Date(CFG.premiere).getTime() ? '<div class="premiere">' + esc(CFG.premiereText) + '</div>' : '') +
     '<div class="price-row"><div class="price-box"><span>pro Minute</span><b>' + euro(S.rateCents) + '</b></div>' +

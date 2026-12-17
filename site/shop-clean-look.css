@@ -28,10 +28,8 @@ main#inhalt{background:radial-gradient(ellipse 80% 40% at 50% 0,#fffdf9 0,transp
 #ccv-zelt .progress i{height:3px;background:rgba(78,55,18,.12)}
 #ccv-zelt .progress i.on{background:linear-gradient(90deg,#b8935a,#dfc593)}
 
-/* Hero: Kofferraum-Foto, schließt an die Animation im Intro an */
-#ccv-zelt .cz-hero{background:#0d0c0a;border-radius:24px;padding:0 24px 24px;box-shadow:0 30px 60px -34px rgba(13,12,10,.75)}
-#ccv-zelt .cz-hero .hero-pic{width:calc(100% + 48px);height:auto;margin:0 -24px -34px;aspect-ratio:924/560;object-position:62% 40%;
-  -webkit-mask-image:linear-gradient(180deg,#000 62%,transparent 98%);mask-image:linear-gradient(180deg,#000 62%,transparent 98%)}
+/* Hero: dunkles Glas ohne Foto – der Kofferraum liegt im Hintergrund */
+#ccv-zelt .cz-hero{background:radial-gradient(120% 90% at 85% 0,rgba(226,195,140,.16),transparent 60%),rgba(13,12,10,.9);border-radius:24px;padding:28px 24px 24px;box-shadow:0 30px 60px -34px rgba(13,12,10,.75),inset 0 0 0 1px rgba(226,195,140,.14)}
 #ccv-zelt .cz-hero .eyebrow{display:flex;align-items:center;gap:10px;font:700 10.5px/1 Manrope,sans-serif;letter-spacing:.24em;color:#e2c38c}
 #ccv-zelt .cz-hero .eyebrow::before{content:"";width:26px;height:1px;background:#b69967}
 #ccv-zelt .cz-hero .h1{font-size:clamp(28px,6.4vw,36px);line-height:1.1;letter-spacing:-.045em;margin-top:10px}
@@ -73,10 +71,8 @@ main#inhalt{background:radial-gradient(ellipse 80% 40% at 50% 0,#fffdf9 0,transp
 
 /* Weiterführung der Kofferraum-Animation: Creme blendet aus, Foto zoomt sanft zurück */
 html.vom-kofferraum body::after{content:"";position:fixed;inset:0;z-index:100;pointer-events:none;background:linear-gradient(180deg,rgba(13,12,10,.15),rgba(13,12,10,.55)),url(images/kofferraum-innen.webp) 62% 45%/cover no-repeat #0d0c0a;animation:scVeil 1s .1s cubic-bezier(.3,0,.2,1) both}
-html.vom-kofferraum #ccv-zelt .hero-pic{animation:scPic 1.3s cubic-bezier(.2,.7,.25,1) both}
-html.vom-kofferraum #ccv-zelt .cz-hero > :not(.hero-pic),html.vom-kofferraum #ccv-zelt .cz-wrap > :not(.cz-hero):not(.top){animation:scUp .8s .45s cubic-bezier(.2,.7,.25,1) both}
+html.vom-kofferraum #ccv-zelt .cz-hero,html.vom-kofferraum #ccv-zelt .cz-wrap > :not(.cz-hero):not(.top){animation:scUp .8s .45s cubic-bezier(.2,.7,.25,1) both}
 @keyframes scVeil{to{opacity:0;visibility:hidden}}
-@keyframes scPic{from{transform:scale(1.35);transform-origin:75% 55%;filter:blur(2px)}to{transform:none;filter:none}}
 @keyframes scUp{from{opacity:0;transform:translateY(14px)}}
 @media (prefers-reduced-motion:reduce){html.vom-kofferraum body::after,html.vom-kofferraum #ccv-zelt *{animation:none!important}}
 
@@ -87,15 +83,14 @@ html.vom-kofferraum #ccv-zelt .cz-hero > :not(.hero-pic),html.vom-kofferraum #cc
   .sc-page{max-width:760px!important}
   .sc-page:has(.sc-grid){max-width:1180px!important;padding-inline:32px!important}
   .sc-page:has(.sc-grid) .demo-bar{max-width:none}
-  #ccv-zelt .cz-hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:44px;padding:0 44px 0 0;align-content:center;min-height:440px;border-radius:28px}
-  #ccv-zelt .cz-hero .hero-pic{grid-column:1;grid-row:1 / span 6;width:100%;height:100%!important;aspect-ratio:auto;margin:0;object-position:60% 50%;
-    -webkit-mask-image:linear-gradient(90deg,#000 70%,transparent);mask-image:linear-gradient(90deg,#000 70%,transparent)}
-  #ccv-zelt .cz-hero > :not(.hero-pic){grid-column:2}
-  #ccv-zelt .cz-hero .eyebrow{margin-top:48px}
-  #ccv-zelt .cz-hero .h1{font-size:clamp(36px,3.4vw,46px)}
-  #ccv-zelt .cz-hero .cz-lead{font-size:16.5px;max-width:34ch}
+  #ccv-zelt .cz-hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);column-gap:56px;padding:52px 56px;align-items:center;border-radius:28px}
+  #ccv-zelt .cz-hero > :not(.price-row){grid-column:1}
+  #ccv-zelt .cz-hero .price-row{grid-column:2;grid-row:1 / span 4;flex-direction:column;margin:0;gap:12px}
+  #ccv-zelt .cz-hero .price-box{padding:18px 22px}
+  #ccv-zelt .cz-hero .price-box b{font-size:34px}
+  #ccv-zelt .cz-hero .h1{font-size:clamp(38px,3.6vw,50px)}
+  #ccv-zelt .cz-hero .cz-lead{font-size:17px;max-width:38ch}
   #ccv-zelt .cz-hero .premiere{justify-self:start}
-  #ccv-zelt .cz-hero .price-row{margin-bottom:48px}
   #ccv-zelt .sc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 36px;align-items:start}
   #ccv-zelt .sc-col > .label:first-child{margin-top:36px}
   #ccv-zelt .ba img{aspect-ratio:4/3;object-fit:cover}
