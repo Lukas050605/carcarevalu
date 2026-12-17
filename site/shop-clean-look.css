@@ -152,3 +152,34 @@ body > footer{position:relative;z-index:1;background:#f3efe8}
   #ccv-zelt .v3-stage .spot:hover .dot{transform:translate(-50%,-50%) rotate(90deg) scale(1.1)}
   #ccv-zelt .v3-trunk{object-position:60% 50%}
 }
+
+/* 3D-Raum mit dem CCV-Auto und Auswahlliste */
+#ccv-zelt .v3-3d{max-width:none;background:#0d0c0a;border-radius:24px;box-shadow:0 30px 60px -34px rgba(13,12,10,.8)}
+#ccv-zelt .v3-3d:before{padding-top:100%}
+#ccv-zelt .v3-gl{position:absolute;inset:0}
+#ccv-zelt .v3-gl canvas{display:block;width:100%!important;height:100%!important}
+#ccv-zelt .v3-3d .v3-skip{left:auto;right:12px;bottom:12px}
+#ccv-zelt .v3-3d .v3-again{background:rgba(25,24,19,.7);color:#f1d49e;border-color:rgba(226,195,140,.25);left:12px;right:auto;top:auto;bottom:12px}
+#ccv-zelt .v3-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+#ccv-zelt .v3-list-h{display:none}
+#ccv-zelt .v3-row{display:flex;align-items:center;gap:10px;text-align:left;padding:9px 10px;border-radius:14px;background:var(--surface);border:1px solid var(--line);transition:background .25s,border-color .25s,transform .2s}
+#ccv-zelt .v3-row .n{flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;background:#f1e8d6;color:#6e5126}
+#ccv-zelt .v3-row .t{display:flex;flex-direction:column;min-width:0}
+#ccv-zelt .v3-row b{font-size:13px;line-height:1.2}
+#ccv-zelt .v3-row small{font-size:10.5px;color:var(--ink-faint);line-height:1.25}
+#ccv-zelt .v3-row[aria-pressed="true"]{background:#191813;border-color:#191813;color:#fff}
+#ccv-zelt .v3-row[aria-pressed="true"] .n{background:linear-gradient(135deg,#e2c38c,#c9a56a);color:#211a0d}
+#ccv-zelt .v3-row[aria-pressed="true"] small{color:#e2c38c}
+#ccv-zelt .v3-row:active{transform:scale(.98)}
+#ccv-zelt .cz-wrap:has(.v3-3d) .prio-list{display:none}
+@media (min-width:900px){
+  #ccv-zelt .v3-3d:before{padding-top:62%}
+  #ccv-zelt .v3-list{position:absolute;top:14px;right:14px;width:230px;display:flex;flex-direction:column;gap:5px;margin:0;z-index:2;
+    padding:12px;border-radius:18px;background:rgba(18,16,13,.62);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(226,195,140,.18)}
+  #ccv-zelt .v3-list-h{display:block;font-size:10px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:#e2c38c;margin:0 0 4px 4px}
+  #ccv-zelt .v3-row{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.08);color:#f4efe4;padding:7px 9px}
+  #ccv-zelt .v3-row .n{background:rgba(226,195,140,.15);color:#e2c38c;width:24px;height:24px;font-size:12px}
+  #ccv-zelt .v3-row small{color:rgba(244,239,228,.55)}
+  #ccv-zelt .v3-row:hover{background:rgba(255,255,255,.1)}
+  #ccv-zelt .v3-row[aria-pressed="true"]{background:rgba(226,195,140,.16);border-color:rgba(226,195,140,.5)}
+}
