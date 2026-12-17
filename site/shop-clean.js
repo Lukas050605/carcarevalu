@@ -464,55 +464,58 @@ function Kunde(){
     '</svg>';
   }
 
-  /* ---------- 3D-Auto: Innenraum (antippen), 360°, Animation ---------- */
+  /* ---------- Auto von oben: Innenraum (antippen) ---------- */
   var V3 = { base: "images/auto3d/", frames: 120, spots: ["cockpit","fahrer","beifahrer","hinten","kofferraum"] };
-  var v3 = { angle: 0, shown: -1, auto: false, raf: 0, prev: 0, drag: null, cache: {} };
+  /* Vogelperspektive auf das CCV-Auto: Kamera fährt aus dem Kofferraum nach oben, dann Bereiche antippen */
   function car3d(){
-    var mode = st.view3d || (st.introDone ? "inside" : "playback");   // beim ersten Mal: erst Animation
     var spots = V3.spots.map(function(id, k){ var i = st.prefs.indexOf(id);
       return '<button class="spot" data-k="' + k + '" data-zone="' + id + '" type="button" aria-pressed="' + (i >= 0) + '" aria-label="' + esc(zoneLabel(id)) + (i >= 0 ? ', Priorität ' + (i + 1) : ', auswählen') + '"><span class="dot">' + (i >= 0 ? i + 1 : '') + '</span></button>'; }).join("");
-    var tab = function(m, t){ return '<button class="v3-tab" data-v3="' + m + '" type="button" aria-pressed="' + (mode === m) + '">' + t + '</button>'; };
-    return '<div class="v3d">' +
-      '<div class="v3-frame"' + (mode === "inside" ? '' : ' hidden') + '><img class="v3-floor" src="' + V3.base + 'top.webp" alt="Auto von oben mit offenem Innenraum" draggable="false"><div class="v3-zones">' + spots + '</div></div>' +
-      (mode === "outside" ? '<div class="v3-frame" style="background:#e5e3dd"><canvas id="ccvSpin" class="v3-floor" width="864" height="820" tabindex="0" aria-label="Drehbare Außenansicht"></canvas><p class="v3-hint">Zum Drehen nach links oder rechts ziehen</p>' +
-        '<div class="v3-rot"><button class="v3-c" data-v3rot="-4" type="button" aria-label="Nach links drehen">‹</button><button class="v3-c" data-v3rot="0" type="button" aria-label="Drehung an/aus">⏯</button><button class="v3-c" data-v3rot="4" type="button" aria-label="Nach rechts drehen">›</button></div></div>' : '') +
-      (mode === "playback" ? '<div class="v3-frame"><video id="ccvMovie" class="v3-floor" playsinline muted autoplay preload="auto"><source src="' + V3.base + 'fahrt.mp4" type="video/mp4"><source src="' + V3.base + 'fahrt.webm" type="video/webm"></video>' +
-        (st.introDone ? '' : '<button class="v3-skip" data-v3="inside" type="button">Überspringen ›</button>') + '</div>' : '') +
-    '</div>' +
-    '<div class="v3-tabs" role="group" aria-label="Ansicht wechseln">' + tab("inside", "Innenraum") + tab("outside", "360°") + tab("playback", "Animation") + '</div>';
-  }
-  function v3Show(a){
-    var c = $("#ccvSpin"); if (!c) return;
-    v3.angle = (a % V3.frames + V3.frames) % V3.frames;
-    var t = Math.round(v3.angle) % V3.frames; if (t === v3.shown) return;
-    var im = v3.cache[t];
-    var draw = function(){ var cc = $("#ccvSpin"); if (cc && Math.round(v3.angle) % V3.frames === t){ cc.getContext("2d").drawImage(im, 0, 0); v3.shown = t; } };
-    if (!im){ im = v3.cache[t] = new Image(); im.onload = draw; im.src = V3.base + "spin/" + String(t).padStart(3, "0") + ".webp"; }
-    else if (im.complete && im.naturalWidth) draw();
-  }
-  function v3Rotate(on){
-    v3.auto = on; cancelAnimationFrame(v3.raf); v3.prev = 0;
-    if (on) v3.raf = requestAnimationFrame(function tick(t){ if (!v3.auto || !$("#ccvSpin")) return; if (v3.prev) v3Show(v3.angle + Math.min(t - v3.prev, 70) * .009); v3.prev = t; v3.raf = requestAnimationFrame(tick); });
+    var fly = !st.introDone;
+    return '<div class="v3d' + (fly ? ' v3-fly' : '') + '">' +
+      '<div class="v3-cam"><div class="v3-stage"><img class="v3-floor" src="' + V3.base + 'top.webp" alt="Dein Auto von oben mit offenem Innenraum" draggable="false"><div class="v3-zones">' + spots + '</div></div></div>' +
+      (fly ? '<div class="v3-intro" aria-hidden="true"><img class="v3-trunk" src="images/kofferraum-nah.webp" alt="" draggable="false"></div>' +
+             '<button class="v3-skip" data-v3skip type="button">Überspringen ›</button>'
+           : '<button class="v3-again" data-v3again type="button" aria-label="Kamerafahrt wiederholen" title="Kamerafahrt wiederholen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.8h3.8"/></svg></button>') +
+    '</div>';
   }
   function bind3d(){
-    v3Rotate(false);
-    on("[data-v3]", "click", function(e, el){ saveInputs(); st.introDone = true; st.view3d = el.getAttribute("data-v3"); st._keepScroll = true; render(); });
-    var c = $("#ccvSpin");
-    if (c){
-      v3.shown = -1; v3Show(v3.angle);
-      for (var i = 0; i < V3.frames; i += 4) (function(k){ if (!v3.cache[k]){ var im = v3.cache[k] = new Image(); im.src = V3.base + "spin/" + String(k).padStart(3, "0") + ".webp"; } })(i);
-      if (!window.matchMedia || !matchMedia("(prefers-reduced-motion: reduce)").matches) v3Rotate(true);
-      c.addEventListener("pointerdown", function(e){ v3Rotate(false); v3.drag = { id: e.pointerId, x: e.clientX, a: v3.angle }; try { c.setPointerCapture(e.pointerId); } catch(x){} });
-      c.addEventListener("pointermove", function(e){ if (v3.drag && v3.drag.id === e.pointerId) v3Show(v3.drag.a - (e.clientX - v3.drag.x) * 89 / c.clientWidth); });
-      ["pointerup","pointercancel","lostpointercapture"].forEach(function(ev){ c.addEventListener(ev, function(){ v3.drag = null; }); });
-      on("[data-v3rot]", "click", function(e, el){ var n = +el.getAttribute("data-v3rot"); if (!n) return v3Rotate(!v3.auto); v3Rotate(false); v3Show(Math.round(v3.angle) + n); });
-    }
-    var vid = $("#ccvMovie");
-    if (vid){
-      var toInside = function(){ if (!$("#ccvMovie")) return; saveInputs(); st.introDone = true; st.view3d = "inside"; st._keepScroll = true; render(); };
-      var pl = vid.play(); if (pl && pl.catch) pl.catch(toInside);   // Autoplay blockiert → direkt Innenraum
-      vid.addEventListener("ended", toInside); vid.addEventListener("error", toInside, true);
-    }
+    var box = $(".v3d"); if (!box) return;
+    on("[data-v3again]", "click", function(){ saveInputs(); st.introDone = false; st._keepScroll = true; render(); });
+    if (!box.classList.contains("v3-fly")) return;
+    var done = false, anims = [];
+    var finish = function(){
+      if (done) return; done = true; st.introDone = true;
+      anims.forEach(function(a){ try { a.finish(); } catch(x){} });
+      box.classList.remove("v3-fly");
+      var i = box.querySelector(".v3-intro"), k = box.querySelector(".v3-skip");
+      if (i) i.remove(); if (k) k.remove();
+      if (!box.querySelector(".v3-again")) box.insertAdjacentHTML("beforeend", '<button class="v3-again" data-v3again type="button" aria-label="Kamerafahrt wiederholen" title="Kamerafahrt wiederholen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.8h3.8"/></svg></button>');
+      on("[data-v3again]", "click", function(){ saveInputs(); st.introDone = false; st._keepScroll = true; render(); });
+    };
+    on("[data-v3skip]", "click", finish);
+    var cam = box.querySelector(".v3-cam"), trunk = box.querySelector(".v3-trunk"), zones = box.querySelector(".v3-zones");
+    if (!cam.animate || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return finish();
+    var ease = "cubic-bezier(.55,0,.25,1)";
+    /* 1. Blick in den Kofferraum – die Kamera hebt ab und kippt nach unten */
+    anims.push(trunk.animate([
+      { transform: "perspective(900px) translateZ(0) rotateX(0deg) scale(1.08)", filter: "brightness(1) blur(0)", opacity: 1 },
+      { transform: "perspective(900px) translateZ(0) rotateX(0deg) scale(1.08)", filter: "brightness(1) blur(0)", opacity: 1, offset: .25 },
+      { transform: "perspective(900px) translateZ(-260px) rotateX(48deg) scale(.9)", filter: "brightness(.8) blur(2px)", opacity: .7, offset: .72 },
+      { transform: "perspective(900px) translateZ(-420px) rotateX(64deg) scale(.7)", filter: "brightness(.7) blur(4px)", opacity: 0 }
+    ], { duration: 1500, easing: ease, fill: "both" }));
+    /* 2. Draufsicht: erst ganz nah am Kofferraum, dann zieht die Kamera hoch, bis das ganze Auto zu sehen ist */
+    anims.push(cam.animate([
+      { transform: "scale(3.4)", filter: "blur(3px)", opacity: 0 },
+      { transform: "scale(3.1)", filter: "blur(3px)", opacity: 0, offset: .22 },
+      { transform: "scale(2.1)", filter: "blur(1px)", opacity: 1, offset: .5 },
+      { transform: "scale(1)", filter: "blur(0)", opacity: 1 }
+    ], { duration: 2300, easing: ease, fill: "both" }));
+    /* 3. Auswahlpunkte erscheinen */
+    var last = zones.animate([{ opacity: 0, transform: "scale(.96)" }, { opacity: 1, transform: "none" }],
+      { duration: 450, delay: 2050, easing: "ease-out", fill: "both" });
+    anims.push(last);
+    last.onfinish = finish;
+    setTimeout(finish, 4000);
   }
 
   function prioHint(){
