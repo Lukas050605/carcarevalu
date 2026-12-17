@@ -112,3 +112,18 @@ main#inhalt::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:
 }
 html.vom-kofferraum main#inhalt::before{animation:scBg 1.4s cubic-bezier(.2,.7,.25,1) both}
 @keyframes scBg{from{transform:scale(1.12)}}
+
+/* Status-Knopf: klar sagen, wofür er ist */
+#ccv-zelt .status-btn{display:flex;align-items:center;gap:8px;padding:7px 14px 7px 10px;border-radius:14px;text-align:left;line-height:1.15;
+  background:#191813;border-color:#191813;color:#f1d49e;box-shadow:0 8px 18px -12px rgba(25,24,19,.8)}
+#ccv-zelt .status-btn svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#ccv-zelt .status-btn span{display:flex;flex-direction:column;font-size:13px;font-weight:700;color:#fff}
+#ccv-zelt .status-btn small{font-size:10.5px;font-weight:500;color:rgba(241,212,158,.85);letter-spacing:0}
+#ccv-zelt .status-btn:hover{filter:brightness(1.12)}
+@media (max-width:420px){
+  #ccv-zelt .top-t span{display:none}
+  #ccv-zelt .status-btn{padding:6px 10px 6px 8px}
+}
+
+/* Fußzeile liegt über dem fixierten Kofferraum-Hintergrund */
+body > footer{position:relative;z-index:1;background:#f3efe8}

@@ -331,7 +331,7 @@ function Kunde(){
   function header(){
     var idx = STEPS.indexOf(st.step), p = "";
     if (idx >= 0){ p = '<div class="progress">'; for (var i = 0; i < STEPS.length; i++) p += '<i class="' + (i <= idx ? "on" : "") + '"></i>'; p += "</div>"; }
-    var right = (st.step === "welcome") ? '<button class="chip-btn" data-act="find" type="button">Status</button>' :
+    var right = (st.step === "welcome") ? '<button class="chip-btn status-btn" data-act="find" type="button" aria-label="Auto schon abgegeben? Pflege-Status ansehen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 15.6V14l1.9-3.6A2.4 2.4 0 0 1 6.8 9.1h7.1c.8 0 1.5.4 2 1l2.3 2.8 2.4.6c.7.2 1.1.7 1.1 1.4v1.7h-1.6M7.6 16.6h7.6M2.8 16.6h1.6"/><circle cx="6" cy="16.6" r="1.7"/><circle cx="16.9" cy="16.6" r="1.7"/><path d="M9.6 9.1v3.8h8.1"/></svg><span><small>Auto schon abgegeben?</small>Status ansehen</span></button>' :
                 (idx > 0 && !(st.step === "schluessel" && st.jobId)) ? '<button class="chip-btn" data-act="back" type="button">← Zurück</button>' : "";
     return '<div class="top"><div class="cz-logo"><img src="/favicon.svg" alt="" width="40" height="40"></div><div class="top-t"><b>CCV Shop &amp; Clean</b><span>Pop-up-Zelt · ' + esc(CFG.standort) + '</span></div>' + right + '</div>' + p;
   }
@@ -380,7 +380,7 @@ function Kunde(){
     '<button class="check" data-act="acc1" type="button" aria-pressed="' + st.acc1 + '"><span class="box">' + (st.acc1 ? "✓" : "") + '</span><span class="t">Ich habe die Bedingungen gelesen und bin einverstanden.</span></button>' +
     '<button class="check" data-act="acc2" type="button" aria-pressed="' + st.acc2 + '"><span class="box">' + (st.acc2 ? "✓" : "") + '</span><span class="t">Ich habe die Datenschutzhinweise gelesen. Kennzeichen und Handynummer dürfen für diesen Auftrag gespeichert werden.</span></button>' +
     '<button class="cz-btn cz-btn-primary" data-act="next" type="button"' + (st.acc1 && st.acc2 ? "" : " disabled") + '>Los geht’s</button>' +
-    '<button class="cz-btn-link" data-act="find" type="button">Auto schon abgegeben? Status ansehen</button>' +
+    '<button class="cz-btn-link" data-act="find" type="button">Auto schon abgegeben? Hier siehst du, wie weit wir sind</button>' +
     '</div></div>';
   }
 
@@ -606,7 +606,7 @@ function Kunde(){
   }
 
   function vFind(){
-    return '<h2 class="h2">Status ansehen</h2><p class="cz-lead">Gib einfach dein Kennzeichen ein.</p>' +
+    return '<h2 class="h2">Wie weit ist dein Auto?</h2><p class="cz-lead">Du hast dein Auto schon bei uns im Zelt abgegeben? Gib dein Kennzeichen ein – dann siehst du live, ob wir gerade pflegen, wie lange schon und was es bisher kostet. Hier drückst du auch auf Stopp, wenn du mit dem Einkaufen fertig bist.</p>' +
       '<div class="field"><label for="ccvFPlate">Kennzeichen</label><input id="ccvFPlate" class="plate" type="text" autocomplete="off" autocapitalize="characters" placeholder="FB-CC 123" value="' + esc(st.plate) + '"></div>' +
       (st.err ? '<div class="err">' + esc(st.err) + '</div>' : '') +
       '<button class="cz-btn cz-btn-primary" data-act="doFind" type="button">Status anzeigen</button>' +
