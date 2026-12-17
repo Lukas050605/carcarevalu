@@ -153,3 +153,6 @@ body > footer{position:relative;z-index:1;background:#f3efe8}
   #ccv-zelt .v3-trunk{object-position:60% 50%}
 }
 #ccv-zelt .min-note{margin-top:2px;font-size:12px;color:#86622e}
+#ccv-zelt .price-ex{margin:10px 0 0;font-size:12.5px;color:rgba(255,250,240,.6);grid-column:1 / -1}
+@media (min-width:900px){#ccv-zelt .cz-hero .price-ex{grid-column:2;margin-top:-4px}}
+#ccv-zelt .price-box span{display:block;line-height:1.35}

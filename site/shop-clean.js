@@ -369,8 +369,9 @@ function Kunde(){
     '<div class="cz-hero"><div class="eyebrow">Pop-up · ' + esc(CFG.standort) + '</div><h1 class="h1">Herzlich willkommen bei <em>Shop &amp; Clean</em></h1>' +
     '<p class="cz-lead">Du gehst einkaufen – wir pflegen in der Zeit den Innenraum deines Autos.</p>' +
     (CFG.premiere && Date.now() < new Date(CFG.premiere).getTime() ? '<div class="premiere">' + esc(CFG.premiereText) + '</div>' : '') +
-    '<div class="price-row"><div class="price-box"><span>pro Minute</span><b>' + euro(S.rateCents) + '</b></div>' +
-    '<div class="price-box"><span>Mindestbetrag</span><b>' + euroS(S.minCents) + '</b></div></div></div>' +
+    '<div class="price-row"><div class="price-box"><span>Bis ' + inklMin() + ' Min pauschal</span><b>' + euroS(S.minCents) + '</b></div>' +
+    '<div class="price-box"><span>Danach je Minute</span><b>' + euro(S.rateCents) + '</b></div></div>' +
+    '<p class="price-ex">z. B. 30 Min = ' + euro(Math.max(S.minCents, 30 * S.rateCents)) + ' · 60 Min = ' + euro(Math.max(S.minCents, 60 * S.rateCents)) + '</p></div>' +
 
     '<div class="sc-grid"><div class="sc-col">' +
     '<div class="label">Was du bekommst</div>' +
@@ -416,7 +417,7 @@ function Kunde(){
     return '' +
     '<details class="cz-legal"><summary>Leistung & Preis</summary><div>' +
       '<p>Wir pflegen den Innenraum deines Fahrzeugs nach Zeit. Wir arbeiten die von dir gewählten Bereiche in deiner Reihenfolge ab, soweit die Zeit reicht. Ein bestimmter Umfang oder ein bestimmtes Ergebnis ist nicht vereinbart. Die Übersicht „Was du bekommst“ zeigt nur, was bei einem normal genutzten Fahrzeug ungefähr möglich ist – wie viel wir tatsächlich schaffen, hängt vom Zustand deines Fahrzeugs ab.</p>' +
-      '<p>Preis: ' + euro(S.rateCents) + ' pro Minute ab bestätigter Schlüsselübergabe bis zum Stopp. Jede angefangene Minute zählt voll. Mindestbetrag ' + euroS(S.minCents) + '. Der in der App angezeigte Schätzpreis ist unverbindlich.</p>' +
+      '<p>Preis: ' + euro(S.rateCents) + ' pro Minute ab bestätigter Schlüsselübergabe bis zum Stopp. Jede angefangene Minute zählt voll. Mindestbetrag ' + euroS(S.minCents) + ' (deckt die ersten ' + inklMin() + ' Minuten ab). Der in der App angezeigte Schätzpreis ist unverbindlich.</p>' +
       '<p>Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p></div></details>' +
     '<details class="cz-legal"><summary>Stopp, Abholung & Standgebühr</summary><div>' +
       '<p>Die Zeit läuft, bis du in der App auf Stopp drückst oder wir den Stopp setzen, wenn du am Fahrzeug bist. Nach dem Stopp werden keine Arbeiten mehr durchgeführt.</p>' +
@@ -644,12 +645,13 @@ function Kunde(){
       '<button class="cz-btn-link" data-act="home" type="button">Zurück zum Start</button>';
   }
 
-  /* Solange der Mindestbetrag gilt, erklären, ab wann der Preis pro Minute steigt */
+  /* Wie viele Minuten der Mindestbetrag abdeckt (z. B. 25 € / 0,90 € → 27 Min) */
+  function inklMin(){ return Math.floor(S.minCents / S.rateCents); }
+  /* Hinweis unter dem Live-Preis */
   function minNote(j){
-    var ab = Math.ceil(S.minCents / S.rateCents);              // z. B. 2500 / 90 → ab Minute 28
     var min = Math.floor((Date.now() - j.startedAt) / 60000);
-    if (min >= ab) return euro(S.rateCents) + ' pro Minute';
-    return 'Mindestbetrag – ab Minute ' + ab + ' kommen ' + euro(S.rateCents) + ' pro Minute dazu';
+    if (min >= inklMin()) return 'Jetzt zählt jede Minute ' + euro(S.rateCents);
+    return euroS(S.minCents) + ' pauschal bis Minute ' + inklMin() + ' – danach ' + euro(S.rateCents) + ' je Minute';
   }
 
   function vStatus(){
