@@ -219,13 +219,42 @@ function FireStore(){
       var b = db.batch(); b.update(db.doc("reservierungen/" + i), p); if (slotPatch) b.update(db.doc("belegt/" + i), slotPatch); return b.commit();
     },
     setBelegung: function(b){ return db.doc("einstellungen/belegung").set(b); },
+    /* Pro Kennzeichen + Code gibt es eine Kette von Such-Einträgen (key, key~2, key~3 …).
+       Ist der vorige Auftrag bezahlt oder abgebrochen, wird der nächste freie Eintrag genommen –
+       so kann man direkt nach dem Bezahlen wieder einen neuen Auftrag starten. */
     create: function(job, key){
-      var ref = db.collection("auftraege").doc(), b = db.batch();
-      b.set(ref, job); b.set(db.doc("lookup/" + key), { id: ref.id, createdAt: job.createdAt });
-      return b.commit().then(function(){ return ref.id; }).catch(function(e){ throw new Error(e.code === "permission-denied" ? "exists" : e.message); });
+      function attempt(n){
+        var k = n ? key + "~" + (n + 1) : key;
+        var ref = db.collection("auftraege").doc(), b = db.batch();
+        b.set(ref, job); b.set(db.doc("lookup/" + k), { id: ref.id, createdAt: job.createdAt });
+        return b.commit().then(function(){ return ref.id; }).catch(function(e){
+          if (e.code !== "permission-denied") throw new Error(e.message);
+          return db.doc("lookup/" + k).get().then(function(ls){
+            var prev = ls.exists ? ls.data().id : null;
+            return prev ? db.doc("auftraege/" + prev).get() : null;
+          }).then(function(js){
+            var done = !js || !js.exists || ["bezahlt","storniert"].indexOf(js.data().status) >= 0;
+            if (done && n < 8) return attempt(n + 1);
+            throw new Error("exists");
+          });
+        });
+      }
+      return attempt(0);
     },
     job: function(i, cb){ return db.doc("auftraege/" + i).onSnapshot(function(s){ cb(withId(s)); }, function(){ cb(null); }); },
-    find: function(key){ return db.doc("lookup/" + key).get().then(function(s){ return s.exists && s.data().createdAt > Date.now() - 86400000 ? s.data().id : null; }); },
+    find: function(key){   // neuesten Auftrag der letzten 24 h aus der Kette holen
+      var best = null;
+      function step(n){
+        var k = n ? key + "~" + (n + 1) : key;
+        return db.doc("lookup/" + k).get().then(function(s){
+          if (!s.exists) return best ? best.id : null;
+          var d = s.data();
+          if (d.createdAt > Date.now() - 86400000 && (!best || d.createdAt > best.createdAt)) best = d;
+          return n < 8 ? step(n + 1) : (best ? best.id : null);
+        });
+      }
+      return step(0);
+    },
     stop: function(i){ return db.doc("auftraege/" + i).update({ status: "gestoppt", stoppedAt: Date.now() }); },
     cancel: function(i){ return db.doc("auftraege/" + i).update({ status: "storniert" }); },
     update: function(i, p){ return db.doc("auftraege/" + i).update(p); },
