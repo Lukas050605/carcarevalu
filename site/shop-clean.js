@@ -110,6 +110,7 @@ function earliestFree(t, dur, blocks){
   while (moved){ moved = false; blocks.forEach(function(r){ if (t < r.to && t + dur > r.from){ t = r.to; moved = true; } }); }
   return t;
 }
+function step5(end, now){ var S5 = 5 * 60000; return now < end ? end : end + Math.ceil((now - end + 1) / S5) * S5; }
 function resDur(s, est){ return ((est || 30) + Math.min(s.graceMin || 0, 10) + (s.pufferMin || 0)) * 60000; }
 function plan(jobs, s, now, res){
   now = now || Date.now();
@@ -124,12 +125,13 @@ function plan(jobs, s, now, res){
   function minPlace(){ var m = 0; for (var k = 1; k < free.length; k++) if (free[k] < free[m]) m = k; return m; }
   var akt = jobs.filter(function(j){ return j.status === "laeuft" || j.status === "gestoppt"; }).sort(function(a,b){ return a.startedAt - b.startedAt; });
   akt.forEach(function(j){
-    var end = j.status === "laeuft" ? Math.max(j.startedAt + (j.estMin || 30) * 60000, now + 60000) + abhol + buf
-                                    : Math.max(j.stoppedAt + abhol, now + 60000) + buf;
+    // Geplantes Ende; ist es erreicht, verlängert es sich in 5-Minuten-Schritten, bis der Kunde da ist
+    var end = j.status === "laeuft" ? step5(j.startedAt + (j.estMin || 30) * 60000, now) + abhol + buf
+                                    : step5(j.stoppedAt + abhol, now) + buf;
     var p = minPlace(); bars.push({ p: p, from: j.startedAt, to: end, k: j.status, id: j.id }); free[p] = Math.max(free[p], end);
   });
   function slot(dur){ var best = null; for (var q = 0; q < cap; q++){ var t = earliestFree(free[q], dur, resv[q]); if (!best || t < best.t) best = { p: q, t: t }; } return best; }
-  jobs.filter(function(j){ return j.status === "angemeldet"; }).sort(function(a,b){ return a.createdAt - b.createdAt; }).forEach(function(j){
+  jobs.filter(function(j){ return j.status === "angemeldet"; }).sort(function(a,b){ return (a.keyStaffAt ? 0 : 1) - (b.keyStaffAt ? 0 : 1) || a.createdAt - b.createdAt; }).forEach(function(j){
     var dur = (j.estMin || 30) * 60000 + abhol + buf, sl = slot(dur);
     bars.push({ p: sl.p, from: sl.t, to: sl.t + dur, k: "wartet", id: j.id }); free[sl.p] = sl.t + dur;
   });
@@ -314,7 +316,7 @@ function Kunde(){
 
   var B = null;
   store.settings(function(s){ S = s; if (["welcome","zeit"].indexOf(st.step) >= 0 || st.step === "status") render(); });
-  store.belegung(function(b){ B = b; if (["welcome","zeit","res"].indexOf(st.step) >= 0){ st._keepScroll = true; render(); } });
+  store.belegung(function(b){ B = b; if (["welcome","zeit","res"].indexOf(st.step) >= 0 || (st.step === "status" && st.job && st.job.status === "angemeldet")){ st._keepScroll = true; render(); } });
 
   function belegungCard(withOwn){
     var now = Date.now(), open = todayAt(S.oeffnet, now), close = todayAt(S.schliesst, now);
@@ -351,7 +353,7 @@ function Kunde(){
       st.job = j;
       // Bezahlt oder abgebrochen: Auftrag ist abgeschlossen – beim nächsten Öffnen startet die App direkt neu
       if (j.status === "bezahlt" || j.status === "storniert") lsSet(MY, null);
-      if (st.step === "schluessel" && j.status !== "angemeldet") st.step = "status";
+      if (st.step === "schluessel" && (j.status !== "angemeldet" || j.keyStaffAt)) st.step = "status";
       render();
     });
   }
@@ -573,7 +575,10 @@ function Kunde(){
     var j = st.job;
     var keySvg = '<div class="key-ill"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="56" fill="var(--accent-wash)"/><g class="k"><circle cx="44" cy="60" r="16" fill="none" stroke="var(--accent)" stroke-width="8"/><path d="M60 60 H96 M84 60 V72 M94 60 V68" stroke="var(--accent)" stroke-width="8" stroke-linecap="round" fill="none"/></g></svg></div>';
     if (!st.jobId){
-      return '<h2 class="h2">Schlüsselübergabe</h2><p class="cz-lead">Gib deinen Schlüssel einem CCV-Mitarbeiter am Zelt. Beide Seiten bestätigen die Übergabe.</p>' + keySvg +
+      var busyTo = 0, nowK = Date.now();
+      if (B && B.bars && B.updatedAt > nowK - 15 * 60000) B.bars.forEach(function(b){ if (b.k === "laeuft" || b.k === "gestoppt") busyTo = Math.max(busyTo, b.to); });
+      return '<h2 class="h2">Schlüsselübergabe</h2><p class="cz-lead">Gib deinen Schlüssel einem CCV-Mitarbeiter am Zelt. Beide Seiten bestätigen die Übergabe.</p>' +
+        (busyTo > nowK + 60000 ? '<div class="warn" style="margin-top:12px;"><b>Gerade steht noch ein Auto im Zelt.</b> Du kannst den Schlüssel trotzdem abgeben – deine Zeit startet erst, wenn wir mit deinem Auto beginnen (ca. ' + hhmm(busyTo) + ' Uhr). Die Wartezeit zahlst du nicht.</div>' : '') + keySvg +
         '<div class="cz-card center"><div class="plate-badge"><i>D</i><span>' + esc(st.plate.toUpperCase()) + '</span></div>' +
         '<div class="small" style="margin-top:8px;">ca. ' + st.est + ' Min · ' + (st.prefs.length ? st.prefs.map(function(z,i){ return (i+1) + ". " + zoneLabel(z); }).join(", ") : "keine Vorgabe") + '</div>' +
         (st.prefs.length ? '<div class="small" style="margin-top:4px;">Reihenfolge = Priorität. Was die Zeit nicht hergibt, bleibt offen.</div>' : '') + '</div>' +
@@ -660,6 +665,16 @@ function Kunde(){
     var c = calc(j, S), plate = '<div class="center" style="margin:4px 0 14px;"><div class="plate-badge"><i>D</i><span>' + esc(j.plate) + '</span></div></div>';
     var prefs = j.prefs && j.prefs.length ? '<div class="tags" style="justify-content:center;margin-top:12px;">' + j.prefs.map(function(p,i){ return '<span class="tag">' + (i+1) + '. ' + esc(zoneLabel(p)) + '</span>'; }).join("") + '</div>' : "";
 
+    if (j.status === "angemeldet" && j.keyStaffAt){
+      // Schlüssel ist abgegeben, aber das Auto davor steht noch im Zelt
+      var busyTo = 0, nowT = Date.now();
+      if (B && B.bars) B.bars.forEach(function(b){ if (b.k === "laeuft" || b.k === "gestoppt") busyTo = Math.max(busyTo, b.to); });
+      return plate + '<div class="meter"><div class="ml"><span class="live-dot wait"></span>Schlüssel ist bei uns</div>' +
+        '<div class="mt" style="font-size:30px;">Gleich geht’s los</div>' +
+        '<div class="ms">Vor dir ist noch ein Auto im Zelt. Wir starten mit deinem' + (busyTo > nowT ? ' ca. um <b>' + hhmm(busyTo) + ' Uhr</b>' : ' in wenigen Minuten') + '.</div>' +
+        '<div class="ms" style="margin-top:6px;font-size:12px;">Deine Zeit läuft erst ab dem Start – Wartezeit zahlst du nicht. Diese Seite aktualisiert sich von selbst.</div></div>' +
+        '<p class="small center" style="margin-top:10px;">Du kannst die Seite schließen. Zum Wiederkommen einfach dein Kennzeichen eingeben.</p>';
+    }
     if (j.status === "angemeldet"){ st.step = "schluessel"; return vSchluessel(); }
     if (j.status === "storniert") return plate + '<div class="meter"><div class="ml">Auftrag</div><div class="mt" style="font-size:30px;">Abgebrochen</div><div class="ms">Bei Fragen sprich uns am Zelt an.</div></div><button class="cz-btn cz-btn-secondary" data-act="leave" type="button">Neuen Auftrag starten</button>';
     if (j.status === "laeuft"){
@@ -840,7 +855,7 @@ function Team(){
     if (u && !user){ err = "Dieses Konto hat keinen Zugriff."; store.logout(); }
     if (unsub){ unsub(); unsub = null; }
     if (user){
-      unsub = store.all(function(list){ jobs = list; publish(false); render(); }, function(e){ err = "Fehler: " + e.message; render(); });
+      unsub = store.all(function(list){ jobs = list; publish(false); autoStart(); render(); }, function(e){ err = "Fehler: " + e.message; render(); });
       store.resList(function(list){ resv = list; publish(false); render(); });
       store.cleanup();
     }
@@ -867,7 +882,7 @@ function Team(){
     var next = Math.max(pl.next, now);
     var head = next <= now + 2 * 60000 ? '<b class="free">Jetzt frei</b>' : 'Nächster freier Platz ca. <b>' + hhmm(next) + ' Uhr</b> (in ' + Math.round((next - now) / 60000) + ' Min.)';
     return '<div class="label">Heute im Zelt</div><div class="cz-card belegung"><p class="bel-head">' + head + ' · ' + pl.plaetze + (pl.plaetze > 1 ? ' Plätze' : ' Platz') + '</p>' +
-      timeline(pl, S, now, { labels: labels, legend: '<span><i class="lg laeuft"></i>läuft</span><span><i class="lg gestoppt"></i>gestoppt</span><span><i class="lg wartet"></i>wartet auf Schlüssel</span><span><i class="lg res"></i>reserviert</span>' }) +
+      timeline(pl, S, now, { labels: labels, legend: '<span><i class="lg laeuft"></i>läuft</span><span><i class="lg gestoppt"></i>gestoppt</span><span><i class="lg wartet"></i>wartet</span><span><i class="lg res"></i>reserviert</span>' }) +
       '<p class="small" style="margin-top:6px;">Geschätzt aus der Einkaufszeit der Kunden + ' + Math.min(S.graceMin, 10) + ' Min. Abholung + ' + S.pufferMin + ' Min. Puffer. Kunden sehen das anonym.</p></div>';
   }
 
@@ -887,12 +902,38 @@ function Team(){
   }
   function tel(j){ return j.phone ? '<a href="tel:' + esc(digits(j.phone).replace(/^00/, "+")) + '">' + esc(j.phone) + '</a>' : "–"; }
 
+  /* Nur so viele Autos gleichzeitig wie Plätze – gestoppte Autos stehen noch bis zur Abholung im Zelt */
+  function occupied(){ return jobs.filter(function(j){ return j.status === "laeuft" || j.status === "gestoppt"; }).length; }
+  function placeFree(){ return occupied() < Math.max(1, Math.round(S.plaetze || 1)); }
+  function queueStart(id){ var b = plan(jobs, S, Date.now(), resv).bars.find(function(x){ return x.id === id; }); return b ? b.from : 0; }
+  function startJob(j, n){
+    var r = matchRes(j), p = { status: "laeuft", startedAt: n, keyStaffAt: j.keyStaffAt || n };
+    if (r){ p.depositCents = r.resCents || S.resCents; p.resId = r.id; store.updateRes(r.id, { status: "erschienen", jobId: j.id }, { aus: true }); }
+    return store.update(j.id, p);
+  }
+  /* Wartet ein Auto mit abgegebenem Schlüssel und der Platz wird frei, startet seine Zeit automatisch */
+  var autoBusy = false;
+  function autoStart(){
+    if (!user || autoBusy || !placeFree()) return;
+    var next = jobs.filter(function(j){ return j.status === "angemeldet" && j.keyStaffAt; }).sort(function(a,b){ return a.keyStaffAt - b.keyStaffAt; })[0];
+    if (!next) return;
+    autoBusy = true;
+    startJob(next, Date.now()).then(function(){ autoBusy = false; }, function(){ autoBusy = false; });
+  }
+  setInterval(autoStart, 20000);
+
   function matchRes(j){ var t = dayKey(); return resv.find(function(r){ return r.status === "offen" && r.paid && r.day === t && r.plateKey === j.plateKey; }); }
   function cardWaiting(j){
     return '<div class="job"><div class="job-h"><div class="pl">' + esc(j.plate) + '</div><div class="fig"><span>Code</span><b style="color:var(--ink)">' + esc(j.pin) + '</b></div></div>' +
       '<div class="meta">angemeldet ' + hhmm(j.createdAt) + ' · ca. ' + j.estMin + ' Min einkaufen · ' + tel(j) + '</div>' + prefsTags(j) +
       (matchRes(j) ? '<p class="small" style="margin-top:6px;color:#2f7a45;font-weight:700;">✓ Hat für ' + hhmm(matchRes(j).from) + ' Uhr reserviert – ' + euro(matchRes(j).resCents || S.resCents) + ' werden verrechnet.</p>' : '') +
-      '<button class="cz-btn cz-btn-primary" data-start="' + j.id + '" type="button">Schlüssel erhalten – Zeit starten</button>' +
+      (j.keyStaffAt
+        ? '<p class="small" style="margin-top:6px;color:#2f7a45;font-weight:700;">🔑 Schlüssel ist da (' + hhmm(j.keyStaffAt) + ') – startet automatisch, sobald der Platz frei ist' + (queueStart(j.id) ? ', ca. ' + hhmm(queueStart(j.id)) + ' Uhr' : '') + '.</p>' +
+          '<button class="cz-btn cz-btn-secondary" data-start="' + j.id + '" data-force="1" type="button">Trotzdem jetzt starten</button>'
+        : (placeFree()
+          ? '<button class="cz-btn cz-btn-primary" data-start="' + j.id + '" type="button">Schlüssel erhalten – Zeit starten</button>'
+          : '<button class="cz-btn cz-btn-primary" data-key="' + j.id + '" type="button">Schlüssel erhalten – in Warteschlange</button>' +
+            '<p class="small" style="margin-top:6px;">Der Platz ist belegt. Die Zeit startet automatisch, sobald das Auto davor fertig ist' + (queueStart(j.id) ? ' (ca. ' + hhmm(queueStart(j.id)) + ' Uhr)' : '') + '.</p>')) +
       '<button class="cz-btn-link" data-reject="' + j.id + '" type="button" style="color:var(--danger);padding-top:8px;">Ablehnen</button></div>';
   }
   function cardRunning(j){
@@ -935,7 +976,7 @@ function Team(){
       '<div class="stats"><div class="cz-stat"><small>Umsatz heute</small><b>' + euro(sum) + '</b></div><div class="cz-stat"><small>Autos</small><b>' + paid.length + '</b></div><div class="cz-stat"><small>Ø €/Std</small><b>' + (mins ? euroS(Math.round(sum / mins * 60 / 100) * 100) : "–") + '</b></div></div>' +
       vBelegung() +
       sec("Reservierungen", resv.filter(function(r){ return r.status === "offen"; }).sort(function(a,b){ return a.from - b.from; }), cardRes, "Keine offenen Reservierungen.") +
-      sec("Wartet auf Schlüssel", wait, cardWaiting, "Niemand wartet.") +
+      sec("Wartet auf Schlüssel / Start", wait, cardWaiting, "Niemand wartet.") +
       sec("Läuft", run, cardRunning, "Gerade kein Auto in Pflege.") +
       sec("Gestoppt – wartet auf Zahlung", stop, cardStopped, "Nichts offen.") +
       '<div class="label">Heute bezahlt</div>' + (paid.length ? paid.map(function(j){
@@ -979,11 +1020,12 @@ function Team(){
     });
     on('[data-act="logout"]', "click", function(){ store.logout(); });
     on("[data-start]", "click", function(e, el){
-      var n = Date.now(), id = el.getAttribute("data-start"), j = jobs.find(function(x){ return x.id === id; }), r = j && matchRes(j);
-      var p = { status: "laeuft", startedAt: n, keyStaffAt: n };
-      if (r){ p.depositCents = r.resCents || S.resCents; p.resId = r.id; store.updateRes(r.id, { status: "erschienen", jobId: id }, { aus: true }); }
-      store.update(id, p);
+      var id = el.getAttribute("data-start"), j = jobs.find(function(x){ return x.id === id; }); if (!j) return;
+      if (!placeFree() && !el.getAttribute("data-force")) return;
+      if (el.getAttribute("data-force") && !confirm("Es steht schon ein Auto im Zelt. Trotzdem jetzt die Zeit für " + j.plate + " starten?")) return;
+      startJob(j, Date.now());
     });
+    on("[data-key]", "click", function(e, el){ store.update(el.getAttribute("data-key"), { keyStaffAt: Date.now() }); });
     on("[data-respaid]", "click", function(e, el){ var id = el.getAttribute("data-respaid"); store.updateRes(id, { paid: true, paidMarkedAt: Date.now() }, { paid: true }); });
     on("[data-resend]", "click", function(e, el){ var id = el.getAttribute("data-resend"); store.updateRes(id, { status: el.getAttribute("data-to"), closedAt: Date.now() }, { aus: true }); });
     on("[data-reject]", "click", function(e, el){ store.update(el.getAttribute("data-reject"), { status: "storniert" }); });
