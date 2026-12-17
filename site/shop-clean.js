@@ -31,10 +31,8 @@ var ZONES = [
   { id: "fahrer",     label: "Fahrerplatz",         car: true },
   { id: "beifahrer",  label: "Beifahrerplatz",      car: true },
   { id: "hinten",     label: "Rückbank",            car: true },
-  { id: "kofferraum", label: "Kofferraum",          car: true },
-  { id: "scheiben",   label: "Scheiben innen",      car: true },
-  { id: "fussraum",   label: "Fußräume & Matten" }
-];
+  { id: "kofferraum", label: "Kofferraum",          car: true }
+];   // Scheiben innen und Fußräume/Matten gehören immer mit dazu und sind deshalb nicht mehr einzeln wählbar
 /* Was die Zeit ungefähr bringt – Texte hier anpassen. Gilt für ein normal genutztes Auto. */
 var TIERS = [
   { ab: 0,  name: "Schnell-Auffrischung", txt: "Grob aussaugen (Fußräume & Sitze), Cockpit abwischen, Müll raus." },
@@ -69,7 +67,7 @@ function normPlate(p){ return String(p||"").toUpperCase().replace(/[^A-Z0-9ÄÖ�
 function digits(p){ return String(p||"").replace(/\D/g,""); }
 function pinOf(phone){ return digits(phone).slice(-4); }
 function lookupKey(plate){ return normPlate(plate); }
-var OLD_ZONES = { vorne: "Vordersitze" };   // ältere Aufträge
+var OLD_ZONES = { vorne: "Vordersitze", scheiben: "Scheiben innen", fussraum: "Fußräume & Matten" };   // ältere Aufträge
 function zoneLabel(id){ var z = ZONES.find(function(z){return z.id===id;}); return z ? z.label : (OLD_ZONES[id] || id); }
 function lsGet(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }
 function lsSet(k,v){ try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
