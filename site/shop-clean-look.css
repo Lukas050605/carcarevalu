@@ -246,3 +246,22 @@ html.sc-full,html.sc-full body{overflow:hidden}
 html.sc-full .sc-page #ccv-zelt{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;transform:none!important;filter:none!important}
 html.sc-full main#inhalt{isolation:auto}
 html.sc-full body > header,html.sc-full .site-header{z-index:1!important}
+
+/* „Deine Reihenfolge“ größer und näher am Auto */
+@media (min-width:900px){
+  #ccv-zelt .v3-full .v3-list{top:50%;transform:translateY(-50%);right:auto;left:calc(50% + 330px);width:320px;padding:16px;gap:8px;border-radius:22px}
+  #ccv-zelt .v3-full .v3-list-h{font-size:11px;margin-bottom:6px}
+  #ccv-zelt .v3-full .v3-row{padding:12px 14px;gap:12px;border-radius:16px}
+  #ccv-zelt .v3-full .v3-row .n{width:32px;height:32px;font-size:14px}
+  #ccv-zelt .v3-full .v3-row b{font-size:16px}
+  #ccv-zelt .v3-full .v3-row small{font-size:12px}
+}
+@media (min-width:900px) and (max-width:1399px){
+  #ccv-zelt .v3-full .v3-list{left:auto;right:28px}
+}
+@media (max-width:899px){
+  #ccv-zelt .v3-full .v3-list{gap:8px;bottom:204px}
+  #ccv-zelt .v3-full .v3-row{padding:12px;min-height:52px}
+  #ccv-zelt .v3-full .v3-row b{font-size:14.5px}
+  #ccv-zelt .v3-full .v3-row .n{width:30px;height:30px}
+}

@@ -5,7 +5,6 @@
 import * as THREE from './vendor/three/three.module.min.js';
 import { GLTFLoader } from './vendor/three/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/three/meshopt_decoder.module.js';
-import { RoomEnvironment } from './vendor/three/RoomEnvironment.js';
 import { Reflector } from './vendor/three/Reflector.js';
 
 const MODEL = 'images/ccv-coupe.glb';
@@ -32,6 +31,24 @@ const srgb = t => { t.colorSpace = THREE.SRGBColorSpace; return t; };
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const clamp = t => Math.max(0, Math.min(1, t));
 
+/* Umgebung für die Spiegelungen: schwarzer Raum mit Softboxen über und neben dem Auto */
+function studioEnv() {
+  const env = new THREE.Scene(); env.background = new THREE.Color(0x050505);
+  const box = (w, h, x, y, z, rx, ry, col, k) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.rotation.set(rx, ry, 0); env.add(m);
+  };
+  box(10, 3, 0, 7, 0, Math.PI / 2, 0, 0xffffff, 4.0);           // große Deckenbox
+  box(10, 0.8, 0, 6.6, 2.8, Math.PI / 2, 0, 0xfff4e6, 3.2);       // Streifen vorn
+  box(10, 0.8, 0, 6.6, -2.8, Math.PI / 2, 0, 0xfff4e6, 3.2);      // Streifen hinten
+  box(14, 4.5, 0, 2.0, 6.5, 0, Math.PI, 0xfff0e0, 2.6);           // große Seitenbox rechts
+  box(14, 4.5, 0, 2.0, -6.5, 0, 0, 0xffe2c0, 2.2);                // große Seitenbox links
+  box(5, 4, -8, 2.2, 0, 0, Math.PI / 2, 0xffb36b, 2.0);           // Abendlicht hinten
+  box(5, 4, 8, 2.2, 0, 0, -Math.PI / 2, 0xfff3e2, 1.6);           // Front
+  box(30, 30, 0, -0.5, 0, -Math.PI / 2, 0, 0x2a2622, 1.0);        // dunkler, warmer Boden-Rückwurf
+  return env;
+}
+
 /* ---------- Studio: schwarzer, spiegelnder Boden (fest in Weltkoordinaten), warmes Licht ---------- */
 function buildStudio(scene) {
   const px = Math.min(devicePixelRatio || 1, 2);
@@ -40,12 +57,15 @@ function buildStudio(scene) {
     textureWidth: Math.round(innerWidth * px * 0.6), textureHeight: Math.round(innerHeight * px * 0.6)
   });
   mirror.rotation.x = -Math.PI / 2; scene.add(mirror);
-  // Schwarzer Lack darüber: in der Mitte spiegelt der Boden deutlich, nach außen verläuft er ins Schwarze
+  // Polierter schwarzer Marmor darüber: in der Mitte scheint die Spiegelung durch, nach außen wird er dunkel
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d'); const rg = g.createRadialGradient(256, 256, 0, 256, 256, 256);
-  rg.addColorStop(0, 'rgba(6,6,7,.5)'); rg.addColorStop(.3, 'rgba(6,6,7,.66)'); rg.addColorStop(.7, 'rgba(6,6,7,.94)'); rg.addColorStop(1, 'rgba(6,6,7,1)');
+  rg.addColorStop(0, '#b8b8b8'); rg.addColorStop(.32, '#cdcdcd'); rg.addColorStop(.7, '#f2f2f2'); rg.addColorStop(1, '#ffffff');
   g.fillStyle = rg; g.fillRect(0, 0, 512, 512);
-  const coat = new THREE.Mesh(new THREE.CircleGeometry(18, 72), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  const marble = srgb(new THREE.TextureLoader().load('images/marmor.webp', () => { if (S) apply(); }));
+  marble.wrapS = marble.wrapT = THREE.RepeatWrapping; marble.repeat.set(5, 5); marble.anisotropy = 8;
+  const coat = new THREE.Mesh(new THREE.CircleGeometry(18, 72), new THREE.MeshBasicMaterial({
+    map: marble, alphaMap: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, color: 0x837d75 }));
   coat.rotation.x = -Math.PI / 2; coat.position.y = 0.001; scene.add(coat);
   // Kontaktschatten unter dem Auto und unter jedem Reifen
   const blob = (w, d, a) => {
@@ -66,14 +86,14 @@ function buildStudio(scene) {
 function init() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));   // volle Auflösung, auch beim Drehen
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.className = 'v3-canvas';
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x060607);
   const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;     // Spiegelungen im Lack
-  scene.environmentIntensity = 0.85;
+  scene.environment = pm.fromScene(studioEnv(), 0.02).texture;     // Spiegelungen im Lack: Softboxen wie im Fotostudio
+  scene.environmentIntensity = 1.0;
   const key = new THREE.DirectionalLight(0xfff2de, 1.5); key.position.set(1.5, 8, 2.5); key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -3.5, right: 3.5, top: 3.5, bottom: -3.5, near: 1, far: 16 });
   key.shadow.bias = -0.0005; key.shadow.radius = 4;
@@ -99,7 +119,20 @@ function loadCar(st) {
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
   return new Promise((res, rej) => loader.load(MODEL, gltf => {
     const car = gltf.scene;
-    car.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    const PAINT = /silver/i, done = new Map();
+    car.traverse(o => {
+      if (!o.isMesh) return;
+      o.castShadow = true; o.receiveShadow = true;
+      // Karosserie-Lack als Metallic mit Klarlack – dadurch die tiefen, scharfen Spiegelungen
+      const swap = m => {
+        if (!m || !PAINT.test(m.name) || !m.isMeshStandardMaterial) return m;
+        if (done.has(m)) return done.get(m);
+        const p = new THREE.MeshPhysicalMaterial({ color: m.color, map: m.map, normalMap: m.normalMap, metalness: 0.82, roughness: 0.26,
+          clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.35, name: m.name });
+        done.set(m, p); return p;
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
+    });
     const get = n => car.getObjectByName(n);
     st.parts.L = get('Door_L'); st.parts.R = get('Door_R');
     st.rest = { L: st.parts.L.rotation.y, R: st.parts.R.rotation.y };
@@ -121,7 +154,7 @@ function loadCar(st) {
 function targetFor(focus) {
   const z = focus && ZONE[focus];
   const p = new THREE.Vector3(...(z ? z.cam : OVERVIEW.cam)), l = new THREE.Vector3(...(z ? z.look : OVERVIEW.look));
-  p.sub(l).multiplyScalar(S.camera.aspect < 1 ? 2.4 : 1.8).add(l);   // etwas Abstand, im Hochformat mehr
+  p.sub(l).multiplyScalar(S.camera.aspect < 1 ? (z ? 2.8 : 2.05) : (z ? 1.8 : 1.25)).add(l);   // Abstand je nach Ansicht und Format
   return { pos: p, look: l };
 }
 function openTargets() {
@@ -193,7 +226,7 @@ function resize() {
   S.renderer.setSize(r.width, r.height, false);
   S.camera.aspect = r.width / r.height;
   S.camera.fov = S.camera.aspect < 1 ? 42 : 32;
-  S.camera.filmOffset = S.camera.aspect > 1.2 ? 4.2 : 0;   // Platz für die Liste rechts
+  S.camera.filmOffset = S.camera.aspect > 1.2 ? 2.6 : 0;   // etwas Platz für die Liste rechts neben dem Auto
   S.camera.updateProjectionMatrix();
   apply();
 }
