@@ -1,0 +1,9 @@
+{
+  "name": "carcarevalu-functions",
+  "private": true,
+  "type": "module",
+  "description": "Serverfunktionen für CCV Shop & Clean (Mollie-Zahlung und Bestätigung per Webhook)",
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

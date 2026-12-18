@@ -1,0 +1,5 @@
+# Die Website selbst liegt im Ordner „site“ (wie in Netlify eingestellt).
+# Hier werden nur die Serverfunktionen für die Stripe-Zahlung festgelegt.
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"

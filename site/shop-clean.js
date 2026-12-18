@@ -25,6 +25,7 @@ var CFG = {
   imgBase: "images/",                          // Ordner mit deinen Website-Fotos
   firma: "CAR CARE VALU"
 };
+var PAY = { ready: false };   // Mollie-Zahlung eingerichtet? (wird beim Start abgefragt)
 var DEFAULTS = { rateCents: 90, minCents: 2500, graceMin: 15, blockMin: 15, blockCents: 500, plaetze: 1, pufferMin: 5, oeffnet: "10:00", schliesst: "21:00", tage: "2027-01-16", resCents: 500, kulanzMin: 15, resBis: "15:00" };
 var ZONES = [
   { id: "cockpit",    label: "Cockpit & Armaturen", car: true },
@@ -286,6 +287,9 @@ function Kunde(){
   var unsubJob = null;
   var STEPS = ["welcome","zeit","daten","auto","schluessel"];
 
+  // Rückkehr von der Mollie-Bezahlseite: Auftrag wieder öffnen, damit „Bezahlt“ und der Beleg erscheinen
+  var back = /[?&]bezahlt=([A-Za-z0-9_-]+)/.exec(location.search);
+  if (back && !lsGet(MY)) lsSet(MY, { id: back[1], until: Date.now() + 2 * 3600000 });
   var mine = lsGet(MY);
   if (mine && mine.id && mine.until > Date.now()) { st.step = "status"; watch(mine.id); }
   var myRes = lsGet(MYRES), unsubRes = null, unsubDay = null, dayBlocks = [];
@@ -315,6 +319,17 @@ function Kunde(){
   }
 
   var B = null;
+  /* Mollie-Zahlung: ist sie auf dem Server eingerichtet? (Netlify-Funktion „pay“) */
+  try { fetch("/.netlify/functions/pay", { cache: "no-store" }).then(function(r){ return r.ok ? r.json() : null; }).then(function(d){
+    if (d && d.ready){ PAY.ready = true; if (["status","welcome","zeit","belegt","res"].indexOf(st.step) >= 0){ st._keepScroll = true; render(); } }
+  }).catch(function(){}); } catch(e){}
+  function payOnline(body){
+    st.busy = true; st.err = ""; render();
+    return fetch("/.netlify/functions/pay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+      .then(function(r){ return r.json(); })
+      .then(function(d){ if (d && d.url){ location.href = d.url; return; } throw new Error(d && d.error || "fehler"); })
+      .catch(function(e){ st.busy = false; st.err = e.message === "already_paid" ? "Das ist schon bezahlt." : "Die Bezahlseite konnte nicht geöffnet werden. Bitte nochmal versuchen oder am Zelt mit Karte zahlen."; render(); });
+  }
   store.settings(function(s){ S = s; if (["welcome","zeit"].indexOf(st.step) >= 0 || st.step === "status") render(); });
   store.belegung(function(b){ B = b; if (["welcome","zeit","res","belegt"].indexOf(st.step) >= 0 || (st.step === "status" && st.job && st.job.status === "angemeldet")){ st._keepScroll = true; render(); } });
 
@@ -455,7 +470,7 @@ function Kunde(){
       '<p>Bitte nimm Wertsachen (Geld, Papiere, Elektronik) vor der Abgabe aus dem Fahrzeug. Weise uns bitte bei der Übergabe auf bekannte Vorschäden hin.</p>' +
       '<p>Wir haften unbeschränkt bei Vorsatz und grober Fahrlässigkeit sowie für Schäden aus der Verletzung von Leben, Körper oder Gesundheit. Bei leichter Fahrlässigkeit haften wir nur bei Verletzung wesentlicher Vertragspflichten und begrenzt auf den vorhersehbaren, typischen Schaden.</p></div></details>' +
     '<details class="cz-legal"><summary>Bezahlung</summary><div>' +
-      '<p>Bezahlt wird vor Ort bei der Schlüsselrückgabe, mit Karte oder bar. Du bekommst auf Wunsch einen Beleg.</p></div></details>' +
+      '<p>Bezahlt wird nur bargeldlos: online in der App (z. B. Apple Pay, Google Pay, Karte) oder mit Karte am Zelt – Bargeld nehmen wir nicht an. Den Schlüssel bekommst du nach der Bezahlung zurück. Nach der Zahlung erhältst du einen digitalen Beleg.</p></div></details>' +
     '<details class="cz-legal"><summary>Datenschutz</summary><div>' +
       '<p>Wir speichern Kennzeichen, Handynummer, deine Pflege-Wünsche sowie Start-, Stopp- und Zahlungszeit. Zweck: Abwicklung deines Auftrags und Rückfragen während des Einkaufs (Art. 6 Abs. 1 lit. b DSGVO).</p>' +
       '<p>Die Handynummer löschen wir spätestens 30 Tage nach dem Auftrag. Abrechnungsdaten bewahren wir so lange auf, wie es steuerrechtlich vorgeschrieben ist. Die Daten liegen bei Google Firebase auf Servern in der EU. Weitere Infos und deine Rechte: <a href="' + esc(CFG.datenschutzUrl) + '" target="_blank" rel="noopener">Datenschutzerklärung</a>.</p></div></details>' +
@@ -735,6 +750,24 @@ function Kunde(){
     return euroS(S.minCents) + ' pauschal bis Minute ' + inklMin() + ' – danach ' + euro(S.rateCents) + ' je Minute';
   }
 
+  /* Digitaler Beleg (Kleinunternehmer, § 19 UStG) – zum Speichern oder Drucken */
+  function belegHtml(j, c){
+    var d = new Date(j.paidAt || Date.now()), nr = "SC-" + d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0") + "-" + String(j.id || st.jobId || "").slice(0, 6).toUpperCase();
+    var via = { online: "Online (Mollie)", karte: "Karte am Zelt", bar: "Bar" }[j.paidVia] || "Karte";
+    return '<div class="cz-card beleg" id="ccvBeleg"><div class="beleg-h"><b>Beleg</b><span>' + esc(nr) + '</span></div>' +
+      '<p class="beleg-firma"><b>CAR CARE VALU</b> · Inhaber Lukas Scheuermann<br>Himbacher Str. 10, 63694 Limeshain</p>' +
+      '<div class="rows">' +
+        '<div class="row"><span>Datum</span><span>' + d.toLocaleDateString("de-DE") + ', ' + hhmm(d.getTime()) + ' Uhr</span></div>' +
+        '<div class="row"><span>Fahrzeug</span><span>' + esc(j.plate || "") + '</span></div>' +
+        '<div class="row"><span>Innenpflege Shop &amp; Clean (' + c.min + ' Min)</span><span class="cz-mono">' + euro(c.work) + '</span></div>' +
+        (c.fee ? '<div class="row"><span>Standgebühr</span><span class="cz-mono">' + euro(c.fee) + '</span></div>' : '') +
+        (j.depositCents ? '<div class="row"><span>Reservierung (vorab bezahlt)</span><span class="cz-mono">−' + euro(j.depositCents) + '</span></div>' : '') +
+        '<div class="row total"><span>Bezahlt</span><span class="cz-mono">' + euro(c.total) + '</span></div>' +
+        '<div class="row"><span>Zahlungsart</span><span>' + via + '</span></div>' +
+      '</div><p class="beleg-ust">Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p>' +
+      '<button class="cz-btn cz-btn-secondary" data-act="printBeleg" type="button">Beleg speichern / drucken</button></div>';
+  }
+
   function vStatus(){
     var j = st.job;
     if (!j) return '<div class="empty" style="margin-top:20px;">Auftrag wird geladen…</div><button class="cz-btn-link" data-act="leave" type="button">Neuen Auftrag starten</button>';
@@ -774,9 +807,15 @@ function Kunde(){
           '<div class="row"><span>Standgebühr</span><span class="cz-mono" id="ccvFee">' + euro(c.fee) + '</span></div>' +
           (c.deposit ? '<div class="row"><span>Reservierung (bereits bezahlt)</span><span class="cz-mono">−' + euro(c.deposit) + '</span></div>' : '') +
           '<div class="row total"><span>Zu zahlen</span><span class="cz-mono" id="ccvTot">' + euro(c.total) + '</span></div></div></div>' +
-        '<p class="small center" style="margin-top:10px;">Am Auto wird nichts mehr gemacht. Bezahlung mit Karte oder bar am Zelt.</p>';
+        (PAY.ready && c.total > 0
+          ? '<button class="cz-btn cz-btn-primary" data-act="payNow" type="button" style="margin-top:14px;"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? 'Bezahlseite wird geöffnet …' : 'Jetzt bezahlen · ' + euro(c.total)) + '</button>' +
+            '<p class="small center" style="margin-top:8px;">Apple Pay, Google Pay oder Karte – sicher über Mollie. Danach bekommst du deinen Schlüssel am Zelt.</p>'
+          : '') +
+        (st.err ? '<div class="err" style="margin-top:8px;">' + esc(st.err) + '</div>' : '') +
+        '<p class="small center" style="margin-top:10px;">Am Auto wird nichts mehr gemacht. Bezahlung nur bargeldlos' + (PAY.ready ? ' – hier oder am Zelt mit Karte.' : ' mit Karte am Zelt.') + '</p>';
     }
     return plate + '<div class="meter"><div class="ml">Danke!</div><div class="mt" style="font-size:34px;">Bezahlt</div><div class="mp">' + euro(c.total) + '</div><div class="ms">Gute Fahrt – bis zum nächsten Einkauf!</div></div>' +
+      belegHtml(j, c) +
       '<button class="cz-btn cz-btn-primary" data-act="leave" type="button">Neue Pflege starten</button>' +
       '<p class="small center" style="margin-top:8px;">Du kannst direkt den nächsten Termin machen – auch für ein anderes Auto.</p>';
   }
@@ -800,6 +839,8 @@ function Kunde(){
     on('[data-act="key"]', "click", function(){ st.key = !st.key; st._keepScroll = true; render(); });
     on('[data-act="find"]', "click", function(){ go("find"); });
     on('[data-act="toRes"]', "click", function(){ saveInputs(); go("res"); });
+    on('[data-act="payNow"]', "click", function(){ if (st.job) payOnline({ type: "job", id: st.jobId || st.job.id, pin: st.job.pin }); });
+    on('[data-act="printBeleg"]', "click", function(){ document.documentElement.classList.add("print-beleg"); window.print(); setTimeout(function(){ document.documentElement.classList.remove("print-beleg"); }, 500); });
     on('[data-act="queueOk"]', "click", function(){ st.queueOk = true; go("daten"); });
     on('[data-act="showRes"]', "click", function(){ go("resok"); });
     on("[data-rday]", "click", function(e, el){ saveInputs(); st.rDay = el.getAttribute("data-rday"); st.rTime = 0; watchDay(st.rDay); st._keepScroll = true; render(); });
@@ -885,6 +926,7 @@ function Kunde(){
       resCents: S.resCents, paid: false, status: "offen", createdAt: now, consentAt: now };
     store.createRes(r).then(function(id){
       lsSet(MYRES, { id: id, until: st.rTime + 24 * 3600000 });
+      if (PAY.ready) return payOnline({ type: "res", id: id });
       location.href = CFG.stripeLink + (CFG.stripeLink.indexOf("?") < 0 ? "?" : "&") + "client_reference_id=" + encodeURIComponent(id);
     }).catch(function(){ st.busy = false; st.err = "Reservierung konnte nicht angelegt werden. Bitte nochmal versuchen."; render(); });
   }
@@ -1025,7 +1067,8 @@ function Team(){
     return '<div class="job' + (over ? " over-b" : " warn-b") + '"><div class="job-h"><div class="pl">' + esc(j.plate) + '</div><div class="fig"><span data-g="' + j.id + '">' + (over ? "+" + clock(-c.graceLeft) + " drüber" : clock(c.graceLeft) + " frei") + '</span><b data-tot="' + j.id + '">' + euro(c.total) + '</b></div></div>' +
       '<div class="meta">Pflege ' + c.min + ' Min = ' + euro(c.work) + ' · Standgebühr <span data-fee="' + j.id + '">' + euro(c.fee) + '</span>' + (c.deposit ? ' · Reservierung −' + euro(c.deposit) : '') + ' · Code ' + esc(j.pin) + ' · ' + tel(j) + '</div>' +
       '<p class="small" style="margin-top:6px;">Nicht mehr am Auto arbeiten. Schlüssel nur gegen Code ' + esc(j.pin) + '.</p>' +
-      '<div class="cz-btn-row"><button class="cz-btn cz-btn-money" data-pay="' + j.id + '" data-via="bar" type="button">Bar bezahlt</button><button class="cz-btn cz-btn-primary" data-pay="' + j.id + '" data-via="karte" type="button">Karte (SumUp)</button></div></div>';
+      '<p class="small" style="margin-top:6px;">Der Kunde kann in seiner App online bezahlen – dann springt der Auftrag von selbst auf „bezahlt“.</p>' +
+      '<button class="cz-btn cz-btn-primary" data-pay="' + j.id + '" data-via="karte" type="button">Vor Ort mit Karte bezahlt (Mollie Tap)</button></div>';
   }
 
   function cardRes(r){
@@ -1134,9 +1177,9 @@ function Team(){
     var today = dayKey();
     var paid = jobs.filter(function(j){ return j.status === "bezahlt" && dayKey(j.paidAt) === today; }).sort(function(a,b){ return a.paidAt - b.paidAt; });
     var num = function(c){ return ((c||0)/100).toFixed(2).replace(".", ","); };
-    var rows = [["Datum","Kennzeichen","Start","Stopp","Bezahlt","Minuten","Pflege €","Standgebühr €","davon Reservierung (Stripe) €","vor Ort kassiert €","Zahlart vor Ort"]];
-    paid.forEach(function(j){ rows.push([today, j.plate, hhmm(j.startedAt), hhmm(j.stoppedAt), hhmm(j.paidAt), j.workMin, num(j.workCents), num(j.feeCents), num(j.depositCents), num(j.paidCents), j.paidVia === "bar" ? "Bar" : "Karte (SumUp)"]); });
-    resv.filter(function(r){ return r.status === "verfallen" && r.paid && r.day === today; }).forEach(function(r){ rows.push([today, r.plate, hhmm(r.from), "", "", "", "", "", num(r.resCents), "0,00", "Reservierung verfallen (Stripe)"]); });
+    var rows = [["Datum","Kennzeichen","Start","Stopp","Bezahlt","Minuten","Pflege €","Standgebühr €","davon Reservierung (vorab) €","kassiert €","Zahlart"]];
+    paid.forEach(function(j){ rows.push([today, j.plate, hhmm(j.startedAt), hhmm(j.stoppedAt), hhmm(j.paidAt), j.workMin, num(j.workCents), num(j.feeCents), num(j.depositCents), num(j.paidCents), ({ online: "Online (Mollie)", karte: "Karte am Zelt (Mollie Tap)", bar: "Bar" }[j.paidVia] || "Karte")]); });
+    resv.filter(function(r){ return r.status === "verfallen" && r.paid && r.day === today; }).forEach(function(r){ rows.push([today, r.plate, hhmm(r.from), "", "", "", "", "", num(r.resCents), "0,00", "Reservierung verfallen (" + (r.paidVia === "mollie" ? "Mollie" : "Stripe") + ")"]); });
     var txt = "﻿" + rows.map(function(r){ return r.map(function(c){ return '"' + String(c == null ? "" : c).replace(/"/g, '""') + '"'; }).join(";"); }).join("\n");
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/csv;charset=utf-8" }));
     a.download = "CCV-Shop-Clean-" + today + ".csv"; document.body.appendChild(a); a.click();
