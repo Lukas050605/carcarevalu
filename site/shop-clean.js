@@ -522,7 +522,44 @@ function Kunde(){
   /* ---------- Auto von oben: Innenraum (antippen) ---------- */
   var V3 = { base: "images/auto3d/", frames: 120, spots: ["cockpit","fahrer","beifahrer","hinten","kofferraum"] };
   /* Vogelperspektive auf das CCV-Auto: Kamera fährt aus dem Kofferraum nach oben, dann Bereiche antippen */
+  /* Neues CCV-Auto in echtem 3D (WebGL). Ohne WebGL: Draufsicht als Bild (car2d). */
+  var AGAIN_BTN = '<button class="v3-again" data-v3again type="button" aria-label="Kamerafahrt wiederholen" title="Kamerafahrt wiederholen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.8h3.8"/></svg></button>';
+  function has3d(){ if (st.no3d) return false; try { var c = document.createElement("canvas"); return !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl"))); } catch(e){ return false; } }
+  var DOOR_HINT = { cockpit: "Türen öffnen sich, Blick aufs Cockpit", fahrer: "Fahrertür öffnet sich", beifahrer: "Beifahrertür öffnet sich", hinten: "Türen auf, Blick von oben", kofferraum: "Kofferraum öffnet sich" };
   function car3d(){
+    var still = !has3d();   // ohne WebGL: Heckansicht als Standbild, Auswahl über die Liste
+    var rows = ZONES.map(function(z){ var i = st.prefs.indexOf(z.id);
+      return '<button class="v3-row" data-zone="' + z.id + '" type="button" aria-pressed="' + (i >= 0) + '"><span class="n">' + (i >= 0 ? i + 1 : '+') + '</span><span class="t"><b>' + esc(z.label) + '</b><small>' + (DOOR_HINT[z.id] || '') + '</small></span></button>'; }).join("");
+    return '<div class="v3d v3-3d">' +
+      (still ? '<div class="v3-gl v3-still"><img src="images/ccv-coupe-heck.webp" alt="CarCareValu-Coupé von hinten"></div>' : '<div class="v3-gl" aria-label="Dein Auto in 3D" role="img"></div>') +
+      '<div class="v3-list" role="group" aria-label="Bereiche in deiner Reihenfolge wählen"><div class="v3-list-h">Deine Reihenfolge</div>' + rows + '</div>' +
+      (still ? '' : (st.introDone ? AGAIN_BTN : '<button class="v3-skip" data-v3skip type="button">Überspringen ›</button>')) +
+    '</div>';
+  }
+  function bind3d(){
+    var box = $(".v3d"); if (!box) return;
+    if (!box.classList.contains("v3-3d")) return bind2d();
+    var host = box.querySelector(".v3-gl");
+    if (host.classList.contains("v3-still")) return;
+    var toStill = function(){ host.classList.add("v3-still"); host.innerHTML = '<img src="images/ccv-coupe-heck.webp" alt="CarCareValu-Coupé von hinten">'; var k = box.querySelector(".v3-skip"); if (k) k.remove(); st.introDone = true; };
+    var again = function(){ saveInputs(); st.introDone = false; st._keepScroll = true; render(); };
+    on("[data-v3again]", "click", again);
+    var done = function(){
+      st.introDone = true;
+      var k = box.querySelector(".v3-skip"); if (k) k.remove();
+      if (!box.querySelector(".v3-again")){ box.insertAdjacentHTML("beforeend", AGAIN_BTN); on("[data-v3again]", "click", again); }
+    };
+    var reduced = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    import("./shop-clean-3d.js").then(function(m){
+      if (!host.isConnected) return;
+      var p = m.mount(host, { selected: st.prefs.slice(), play: !st.introDone && !reduced, onDone: done });
+      if (p && p.catch) p.catch(toStill);
+      if (st.introDone || reduced) done();
+      on("[data-v3skip]", "click", function(){ m.skip(); });
+    }).catch(toStill);
+  }
+
+  function car2d(){
     var spots = V3.spots.map(function(id, k){ var i = st.prefs.indexOf(id);
       return '<button class="spot" data-k="' + k + '" data-zone="' + id + '" type="button" aria-pressed="' + (i >= 0) + '" aria-label="' + esc(zoneLabel(id)) + (i >= 0 ? ', Priorität ' + (i + 1) : ', auswählen') + '"><span class="dot">' + (i >= 0 ? i + 1 : '') + '</span></button>'; }).join("");
     var fly = !st.introDone;
@@ -533,7 +570,7 @@ function Kunde(){
            : '<button class="v3-again" data-v3again type="button" aria-label="Kamerafahrt wiederholen" title="Kamerafahrt wiederholen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.8h3.8"/></svg></button>') +
     '</div>';
   }
-  function bind3d(){
+  function bind2d(){
     var box = $(".v3d"); if (!box) return;
     on("[data-v3again]", "click", function(){ saveInputs(); st.introDone = false; st._keepScroll = true; render(); });
     if (!box.classList.contains("v3-fly")) return;
