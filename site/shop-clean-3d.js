@@ -6,6 +6,7 @@ import * as THREE from './vendor/three/three.module.min.js';
 import { GLTFLoader } from './vendor/three/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/three/meshopt_decoder.module.js';
 import { RoomEnvironment } from './vendor/three/RoomEnvironment.js';
+import { Reflector } from './vendor/three/Reflector.js';
 
 const MODEL = 'images/ccv-coupe.glb';
 /* x = nach vorn, y = hoch, z = rechts (wie im Modell) */
@@ -31,15 +32,21 @@ const srgb = t => { t.colorSpace = THREE.SRGBColorSpace; return t; };
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const clamp = t => Math.max(0, Math.min(1, t));
 
-/* ---------- Studio: dunkler Raum, fester Boden in Weltkoordinaten, warmes Licht ---------- */
+/* ---------- Studio: schwarzer, spiegelnder Boden (fest in Weltkoordinaten), warmes Licht ---------- */
 function buildStudio(scene) {
+  const px = Math.min(devicePixelRatio || 1, 2);
+  const mirror = new Reflector(new THREE.CircleGeometry(18, 72), {
+    color: 0x6a6a6a, clipBias: 0.003, multisample: 4,
+    textureWidth: Math.round(innerWidth * px * 0.6), textureHeight: Math.round(innerHeight * px * 0.6)
+  });
+  mirror.rotation.x = -Math.PI / 2; scene.add(mirror);
+  // Schwarzer Lack darüber: in der Mitte spiegelt der Boden deutlich, nach außen verläuft er ins Schwarze
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d'); const rg = g.createRadialGradient(256, 256, 0, 256, 256, 256);
-  rg.addColorStop(0, '#221c15'); rg.addColorStop(.35, '#120f0b'); rg.addColorStop(1, '#0b0a08');
+  rg.addColorStop(0, 'rgba(6,6,7,.5)'); rg.addColorStop(.3, 'rgba(6,6,7,.66)'); rg.addColorStop(.7, 'rgba(6,6,7,.94)'); rg.addColorStop(1, 'rgba(6,6,7,1)');
   g.fillStyle = rg; g.fillRect(0, 0, 512, 512);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(18, 72),
-    new THREE.MeshStandardMaterial({ map: srgb(new THREE.CanvasTexture(c)), roughness: 0.6, metalness: 0.05, envMapIntensity: 0.04 }));
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  const coat = new THREE.Mesh(new THREE.CircleGeometry(18, 72), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  coat.rotation.x = -Math.PI / 2; coat.position.y = 0.001; scene.add(coat);
   // Kontaktschatten unter dem Auto und unter jedem Reifen
   const blob = (w, d, a) => {
     const sc = document.createElement('canvas'); sc.width = sc.height = 128;
@@ -53,7 +60,7 @@ function buildStudio(scene) {
   for (const [x, z] of [[1.377, -0.83], [1.377, 0.83], [-1.284, -0.85], [-1.284, 0.85]]) {
     const t = blob(0.75, 0.5, .9); t.position.set(x, 0.004, z); scene.add(t);
   }
-  scene.fog = new THREE.Fog(0x0d0c0a, 7, 15);
+  scene.fog = new THREE.Fog(0x060607, 8, 18);
 }
 
 function init() {
@@ -63,7 +70,7 @@ function init() {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.className = 'v3-canvas';
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0d0c0a);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x060607);
   const pm = new THREE.PMREMGenerator(renderer);
   scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;     // Spiegelungen im Lack
   scene.environmentIntensity = 0.85;
@@ -114,7 +121,7 @@ function loadCar(st) {
 function targetFor(focus) {
   const z = focus && ZONE[focus];
   const p = new THREE.Vector3(...(z ? z.cam : OVERVIEW.cam)), l = new THREE.Vector3(...(z ? z.look : OVERVIEW.look));
-  p.sub(l).multiplyScalar(S.camera.aspect < 1 ? 1.8 : 1.45).add(l);   // etwas Abstand, im Hochformat mehr
+  p.sub(l).multiplyScalar(S.camera.aspect < 1 ? 2.4 : 1.8).add(l);   // etwas Abstand, im Hochformat mehr
   return { pos: p, look: l };
 }
 function openTargets() {
@@ -125,7 +132,9 @@ function openTargets() {
 }
 function apply() {
   const { camera, cam, open, parts } = S;
-  camera.position.copy(cam.pos); camera.lookAt(cam.look);
+  camera.position.copy(cam.pos);
+  const drop = camera.aspect < 0.8 ? 1.15 : 0;   // Hochformat: Auto im oberen Teil, unten liegen Liste und Weiter
+  camera.lookAt(cam.look.x, cam.look.y - drop, cam.look.z);
   if (S.car) {
     parts.L.rotation.y = S.rest.L + OPEN.L * open.L;
     parts.R.rotation.y = S.rest.R + OPEN.R * open.R;
@@ -151,7 +160,7 @@ function tween(to, openTo, dur, done) {
 
 /* Studio-Fahrt an Stelle t (0…1): Heck (180°) → Seite (90°) → Front (0°) → Übersicht; goldener Reflex wandert mit */
 function turnPose(t) {
-  const R = S.camera.aspect < 1 ? 7.6 : 6.4, end = targetFor(null);
+  const R = S.camera.aspect < 1 ? 8.4 : 6.4, end = targetFor(null);
   if (t < 0.78) {
     const e = ease(t / 0.78), ang = Math.PI * (1 - e);
     S.cam.pos.set(Math.cos(ang) * R, 0.95 + 0.45 * Math.sin(Math.PI * e), Math.sin(ang) * R);

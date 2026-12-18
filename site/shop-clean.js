@@ -618,11 +618,26 @@ function Kunde(){
     return '<div class="warn" id="ccvPrioHint" style="margin:6px 0 12px;">' + txt + '</div>';
   }
 
+  /* Vollbild: das Auto füllt den ganzen Bildschirm, Liste und Weiter liegen darüber */
+  function vAutoFull(){
+    var n = st.prefs.length;
+    return '<div class="v3-full">' + car3d() +
+      '<div class="v3-top"><button class="v3-back" data-act="back" type="button" aria-label="Zurück">←</button>' +
+        '<div class="v3-title"><b>Was ist dir am wichtigsten?</b><span>Tippe die Bereiche in deiner Reihenfolge an – wir fangen bei 1 an.</span></div></div>' +
+      '<div class="v3-bottom">' +
+        '<p class="v3-hint">' + (n >= 2 ? 'Mit ca. ' + st.est + ' Min schaffen wir eventuell nicht alle ' + n + ' Bereiche – wir starten bei 1.' : 'Wir arbeiten in deiner Reihenfolge, so weit die Zeit reicht.') + '</p>' +
+        '<div class="v3-actions"><input id="ccvNote" class="v3-note" type="text" maxlength="200" placeholder="Noch was? z. B. Kindersitz drin lassen" value="' + esc(st.note) + '">' +
+        '<button class="cz-btn cz-btn-primary" data-act="next" type="button">Weiter zur Schlüsselübergabe</button></div>' +
+        (st.err ? '<div class="err">' + esc(st.err) + '</div>' : '') +
+      '</div></div>';
+  }
+
   function vAuto(){
     var list = ZONES.map(function(z){
       var i = st.prefs.indexOf(z.id);
       return '<button class="prio" data-zone="' + z.id + '" type="button" aria-pressed="' + (i >= 0) + '"><span class="n">' + (i >= 0 ? i + 1 : "") + '</span>' + esc(z.label) + (IMG.zones[z.id] ? '<img class="thumb" src="' + img(IMG.zones[z.id]) + '" alt="" loading="lazy">' : '<span class="thumb ph">◫</span>') + '</button>';
     }).join("");
+    if (has3d()) return vAutoFull();
     return '<h2 class="h2">Was ist dir am wichtigsten?</h2><p class="cz-lead">Tippe die Bereiche in deiner Wunsch-Reihenfolge an – wir fangen bei 1 an.</p>' +
       car3d() +
       prioHint() +
@@ -769,6 +784,7 @@ function Kunde(){
   function render(){
     var v = { welcome: vWelcome, zeit: vZeit, belegt: vBelegt, daten: vDaten, auto: vAuto, schluessel: vSchluessel, find: vFind, status: vStatus, res: vRes, resok: vResOk }[st.step]();
     var y = st._keepScroll ? window.scrollY : null;
+    document.documentElement.classList.toggle('sc-full', st.step === 'auto' && has3d());
     root.innerHTML = (DEMO ? '<div class="demo-bar">Demo-Modus – Daten nur in diesem Browser</div>' : '') + '<div class="cz-wrap">' + header() + v + '</div>';
     bind();
     if (st.step === "auto") st.carDone = true;
