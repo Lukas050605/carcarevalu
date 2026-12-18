@@ -527,7 +527,7 @@ function Kunde(){
   function has3d(){ if (st.no3d) return false; try { var c = document.createElement("canvas"); return !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl"))); } catch(e){ return false; } }
   var DOOR_HINT = { cockpit: "Türen öffnen sich, Blick aufs Cockpit", fahrer: "Fahrertür öffnet sich", beifahrer: "Beifahrertür öffnet sich", hinten: "Türen auf, Blick von oben", kofferraum: "Kofferraum öffnet sich" };
   function car3d(){
-    var still = !has3d();   // ohne WebGL: Heckansicht als Standbild, Auswahl über die Liste
+    var still = !has3d() || st.no3dRender;   // ohne (funktionierendes) WebGL: Heckansicht als Standbild, Auswahl über die Liste
     var rows = ZONES.map(function(z){ var i = st.prefs.indexOf(z.id);
       return '<button class="v3-row" data-zone="' + z.id + '" type="button" aria-pressed="' + (i >= 0) + '"><span class="n">' + (i >= 0 ? i + 1 : '+') + '</span><span class="t"><b>' + esc(z.label) + '</b><small>' + (DOOR_HINT[z.id] || '') + '</small></span></button>'; }).join("");
     return '<div class="v3d v3-3d">' +
@@ -541,7 +541,7 @@ function Kunde(){
     if (!box.classList.contains("v3-3d")) return bind2d();
     var host = box.querySelector(".v3-gl");
     if (host.classList.contains("v3-still")) return;
-    var toStill = function(){ host.classList.add("v3-still"); host.innerHTML = '<img src="images/ccv-coupe-heck.webp" alt="CarCareValu-Coupé von hinten">'; var k = box.querySelector(".v3-skip"); if (k) k.remove(); st.introDone = true; };
+    var toStill = function(){ st.no3dRender = true; host.classList.add("v3-still"); host.innerHTML = '<img src="images/ccv-coupe-heck.webp" alt="CarCareValu-Coupé von hinten">'; var k = box.querySelector(".v3-skip"); if (k) k.remove(); st.introDone = true; };
     var again = function(){ saveInputs(); st.introDone = false; st._keepScroll = true; render(); };
     on("[data-v3again]", "click", again);
     var done = function(){
@@ -552,7 +552,7 @@ function Kunde(){
     var reduced = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     import("./shop-clean-3d.js").then(function(m){
       if (!host.isConnected) return;
-      var p = m.mount(host, { selected: st.prefs.slice(), play: !st.introDone && !reduced, onDone: done });
+      var p = m.mount(host, { selected: st.prefs.slice(), play: !st.introDone && !reduced, onDone: done, onFail: toStill });
       if (p && p.catch) p.catch(toStill);
       if (st.introDone || reduced) done();
       on("[data-v3skip]", "click", function(){ m.skip(); });

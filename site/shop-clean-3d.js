@@ -51,10 +51,9 @@ function studioEnv() {
 
 /* ---------- Studio: schwarzer, spiegelnder Boden (fest in Weltkoordinaten), warmes Licht ---------- */
 function buildStudio(scene) {
-  const px = Math.min(devicePixelRatio || 1, 2);
   const mirror = new Reflector(new THREE.CircleGeometry(18, 72), {
-    color: 0x6a6a6a, clipBias: 0.003, multisample: 4,
-    textureWidth: Math.round(innerWidth * px * 0.6), textureHeight: Math.round(innerHeight * px * 0.6)
+    color: 0x6a6a6a, clipBias: 0.003, multisample: 0,
+    textureWidth: Math.min(1280, Math.round(innerWidth * 0.75)), textureHeight: Math.min(800, Math.round(innerHeight * 0.75))
   });
   mirror.rotation.x = -Math.PI / 2; scene.add(mirror);
   // Polierter schwarzer Marmor darüber: in der Mitte scheint die Spiegelung durch, nach außen wird er dunkel
@@ -85,17 +84,19 @@ function buildStudio(scene) {
 
 function init() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));   // volle Auflösung, auch beim Drehen
+  // Volle Schärfe, aber nicht mehr Pixel als nötig (große Monitore × hohe Pixeldichte überlasten manche Grafikkarten)
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, innerWidth > 1300 ? 1.5 : 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.className = 'v3-canvas';
+  renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); if (S && S.onFail) S.onFail(); });
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x060607);
   const pm = new THREE.PMREMGenerator(renderer);
   scene.environment = pm.fromScene(studioEnv(), 0.02).texture;     // Spiegelungen im Lack: Softboxen wie im Fotostudio
   scene.environmentIntensity = 1.0;
   const key = new THREE.DirectionalLight(0xfff2de, 1.5); key.position.set(1.5, 8, 2.5); key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -3.5, right: 3.5, top: 3.5, bottom: -3.5, near: 1, far: 16 });
+  key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -3.5, right: 3.5, top: 3.5, bottom: -3.5, near: 1, far: 16 });
   key.shadow.bias = -0.0005; key.shadow.radius = 4;
   const sun = new THREE.DirectionalLight(0xffb36b, 2.2); sun.position.set(-6, 3, -4);       // Abendlicht von hinten links
   const rim = new THREE.DirectionalLight(0xffd9a6, 1.0); rim.position.set(5, 2.4, 5);
@@ -231,6 +232,17 @@ function resize() {
   apply();
 }
 
+/* Prüft nach dem ersten Bild, ob wirklich gezeichnet wurde: oben links muss der dunkle Studiohintergrund sein.
+   Ist das Bild weiß oder leer (Grafiktreiber-Problem), zeigt die Seite stattdessen das Standbild. */
+function selfTest() {
+  try {
+    const gl = S.renderer.getContext(); if (gl.isContextLost()) return false;
+    const t = targetFor(null); S.cam.pos.copy(t.pos); S.cam.look.copy(t.look); apply();
+    const px = new Uint8Array(4); gl.readPixels(2, gl.drawingBufferHeight - 3, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return !(px[0] > 120 && px[1] > 120 && px[2] > 120);
+  } catch (e) { return true; }
+}
+
 /* ---------- Schnittstelle für shop-clean.js ---------- */
 export function mount(host, opts) {
   const first = !S || !S.car;
@@ -243,6 +255,9 @@ export function mount(host, opts) {
   const r = host.getBoundingClientRect(); S.camera.aspect = r.width / (r.height || 1);
   return S.ready.then(() => {
     if (!host.isConnected) return;
+    S.onFail = opts.onFail;
+    resize();
+    if (!selfTest()) { if (opts.onFail) opts.onFail(); return; }
     host.classList.add('v3-ready');
     if (opts.play) {
       S.onDone = opts.onDone; S.focus = null; S.open = { L: 0, R: 0, hood: 0, roof: 0 };
