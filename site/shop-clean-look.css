@@ -202,7 +202,9 @@ body > footer{position:relative;z-index:1;background:#f3efe8}
   #ccv-zelt .v3-row[aria-pressed="true"]{background:rgba(226,195,140,.16);border-color:rgba(226,195,140,.5)}
 }
 #ccv-zelt .v3-still img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#ccv-zelt .v3-gl:not(.v3-ready):not(.v3-still)::after{content:"Auto wird geladen …";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(226,195,140,.75);font-size:13px;font-weight:700;letter-spacing:.08em}
+#ccv-zelt .v3-gl:not(.v3-ready) canvas{visibility:hidden}
+#ccv-zelt .v3-poster{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover}
+#ccv-zelt .v3-gl:not(.v3-ready):not(.v3-still):not(.v3-calm)::after{content:"Auto wird geladen …";position:absolute;inset:0;z-index:2;display:flex;align-items:flex-start;padding-top:160px;justify-content:center;color:rgba(226,195,140,.75);font-size:13px;font-weight:700;letter-spacing:.08em}
 
 /* Prioritäten-Wahl im Vollbild */
 html.sc-full,html.sc-full body{overflow:hidden}
@@ -235,6 +237,9 @@ html.sc-full,html.sc-full body{overflow:hidden}
   #ccv-zelt .v3-full .cz-btn-primary{width:100%;padding:16px}
   #ccv-zelt .v3-full .v3-list{bottom:196px}
   #ccv-zelt .v3-title span{font-size:12px}
+  #ccv-zelt .v3-full .v3-skip,#ccv-zelt .v3-full .v3-again{top:100px}
+  #ccv-zelt .v3-full .v3-poster,#ccv-zelt .v3-full .v3-still img{inset:150px 0 auto;height:auto;object-fit:contain;-webkit-mask-image:radial-gradient(closest-side,#000 72%,transparent);mask-image:radial-gradient(closest-side,#000 72%,transparent)}
+  #ccv-zelt .v3-full .v3-hint{position:static}
 }
 @media (min-width:900px){
   #ccv-zelt .v3-full .v3-list{top:96px;right:22px;left:auto;bottom:auto;width:250px}

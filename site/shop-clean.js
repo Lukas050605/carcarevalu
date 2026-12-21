@@ -539,16 +539,31 @@ function Kunde(){
   /* Vogelperspektive auf das CCV-Auto: Kamera fährt aus dem Kofferraum nach oben, dann Bereiche antippen */
   /* Neues CCV-Auto in echtem 3D (WebGL). Ohne WebGL: Draufsicht als Bild (car2d). */
   var AGAIN_BTN = '<button class="v3-again" data-v3again type="button" aria-label="Kamerafahrt wiederholen" title="Kamerafahrt wiederholen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.8h3.8"/></svg></button>';
-  function has3d(){ if (st.no3d) return false; try { var c = document.createElement("canvas"); return !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl"))); } catch(e){ return false; } }
+  /* Nur EINMAL prüfen: jeder Test belegt einen WebGL-Kontext, und Handys werfen bei zu vielen das 3D-Auto raus */
+  var webgl = null;
+  function has3d(){
+    if (st.no3d) return false;
+    if (webgl === null){
+      try {
+        var c = document.createElement("canvas"), g = window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl"));
+        webgl = !!g;
+        var x = g && g.getExtension("WEBGL_lose_context"); if (x) x.loseContext();
+      } catch(e){ webgl = false; }
+    }
+    return webgl;
+  }
+  /* 3D-Auto schon laden, während der Kunde Kennzeichen und Nummer eintippt */
+  var warm = false;
+  function preload3d(){ if (warm || !has3d()) return; warm = true; import("./shop-clean-3d.js").then(function(m){ return m.preload(); }).catch(function(){}); }
   var DOOR_HINT = { cockpit: "Türen öffnen sich, Blick aufs Cockpit", fahrer: "Fahrertür öffnet sich", beifahrer: "Beifahrertür öffnet sich", hinten: "Türen auf, Blick von oben", kofferraum: "Kofferraum öffnet sich" };
   function car3d(){
     var still = !has3d() || st.no3dRender;   // ohne (funktionierendes) WebGL: Heckansicht als Standbild, Auswahl über die Liste
     var rows = ZONES.map(function(z){ var i = st.prefs.indexOf(z.id);
       return '<button class="v3-row" data-zone="' + z.id + '" type="button" aria-pressed="' + (i >= 0) + '"><span class="n">' + (i >= 0 ? i + 1 : '+') + '</span><span class="t"><b>' + esc(z.label) + '</b><small>' + (DOOR_HINT[z.id] || '') + '</small></span></button>'; }).join("");
     return '<div class="v3d v3-3d">' +
-      (still ? '<div class="v3-gl v3-still"><img src="images/ccv-coupe-heck.webp" alt="CarCareValu-Coupé von hinten"></div>' : '<div class="v3-gl" aria-label="Dein Auto in 3D" role="img"></div>') +
+      (still ? '<div class="v3-gl v3-still"><img src="images/ccv-coupe-heck.webp" alt="CarCareValu-Coupé von hinten"></div>' : '<div class="v3-gl" aria-label="Dein Auto in 3D" role="img">' + (st.carReady ? '' : '<img class="v3-poster" src="images/ccv-coupe-heck.webp" alt="">') + '</div>') +
       '<div class="v3-list" role="group" aria-label="Bereiche in deiner Reihenfolge wählen"><div class="v3-list-h">Deine Reihenfolge</div>' + rows + '</div>' +
-      (still ? '' : (st.introDone ? AGAIN_BTN : '<button class="v3-skip" data-v3skip type="button">Überspringen ›</button>')) +
+      (still ? '' : (st.introDone ? (st.carReady ? AGAIN_BTN : '') : '<button class="v3-skip" data-v3skip type="button">Überspringen ›</button>')) +
     '</div>';
   }
   function bind3d(){
@@ -565,13 +580,22 @@ function Kunde(){
       if (!box.querySelector(".v3-again")){ box.insertAdjacentHTML("beforeend", AGAIN_BTN); on("[data-v3again]", "click", again); }
     };
     var reduced = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var mod = null, ready = false;
+    /* Lädt das Auto noch, bleibt das Standbild stehen und der Kunde kann direkt wählen; das 3D-Auto kommt nach, sobald es da ist */
+    var settle = function(){
+      if (ready) return;
+      st.introDone = true; host.classList.add("v3-calm");
+      var k = box.querySelector(".v3-skip"); if (k) k.remove();
+    };
+    on("[data-v3skip]", "click", function(){ if (ready && mod) mod.skip(); else settle(); });
+    var slow = setTimeout(settle, 7000);
+    if (st.introDone) host.classList.add("v3-calm");
     import("./shop-clean-3d.js").then(function(m){
       if (!host.isConnected) return;
-      var p = m.mount(host, { selected: st.prefs.slice(), play: !st.introDone && !reduced, onDone: done, onFail: toStill });
-      if (p && p.catch) p.catch(toStill);
-      if (st.introDone || reduced) done();
-      on("[data-v3skip]", "click", function(){ m.skip(); });
-    }).catch(toStill);
+      mod = m;
+      return m.mount(host, { selected: st.prefs.slice(), play: function(){ return !st.introDone && !reduced; }, onDone: done, onFail: toStill,
+        onReady: function(){ ready = true; st.carReady = true; clearTimeout(slow); var i = host.querySelector(".v3-poster"); if (i) i.remove(); if (st.introDone || reduced) done(); } });
+    }).catch(function(){ clearTimeout(slow); toStill(); });
   }
 
   function car2d(){
@@ -865,6 +889,7 @@ function Kunde(){
       var bel = $("#ccvBel"); if (bel) bel.innerHTML = belegungCard(true);
       Array.prototype.forEach.call(root.querySelectorAll("[data-min]"), function(c){ c.setAttribute("aria-pressed", +c.getAttribute("data-min") === st.est); });
     });
+    if (st.step === "daten") preload3d();
     if (st.step === "auto") bind3d();
     on("[data-zone]", "click", function(e, el){
       saveInputs(); st.introDone = true; st.view3d = "inside";

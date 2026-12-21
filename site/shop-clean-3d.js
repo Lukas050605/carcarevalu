@@ -25,6 +25,18 @@ const GLOW = {   // Flächen, die bei Auswahl golden leuchten [x, y, z, Länge, 
 const ROOF_PARTS = ['Roof', 'Windows', 'RearGlass', 'Windscreen'];
 const TURN_MS = 6800;   // Länge der Studio-Fahrt („StudioTurn“)
 
+/* Handy/Tablet: weniger Pixel und Schatten nur bei Bewegung der Türen neu rechnen */
+const LITE = matchMedia('(pointer: coarse)').matches || innerWidth < 800;
+let modelData = null;
+export function preload() {
+  if (!modelData) {
+    const get = () => fetch(MODEL).then(r => { if (!r.ok) throw new Error('Modell ' + r.status); return r.arrayBuffer(); });
+    modelData = get().catch(() => new Promise(r => setTimeout(r, 800)).then(get));   // Funkloch: ein zweiter Versuch
+    modelData.catch(() => { modelData = null; });
+  }
+  return modelData;
+}
+
 let S = null;   // bleibt über Neuzeichnungen der App hinweg erhalten
 
 const srgb = t => { t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -55,7 +67,7 @@ function buildStudio(scene) {
     color: 0x6a6a6a, clipBias: 0.003, multisample: 0,
     textureWidth: Math.min(1280, Math.round(innerWidth * 0.75)), textureHeight: Math.min(800, Math.round(innerHeight * 0.75))
   });
-  mirror.rotation.x = -Math.PI / 2; scene.add(mirror);
+  mirror.name = 'mirror'; mirror.rotation.x = -Math.PI / 2; scene.add(mirror);
   // Polierter schwarzer Marmor darüber: in der Mitte scheint die Spiegelung durch, nach außen wird er dunkel
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d'); const rg = g.createRadialGradient(256, 256, 0, 256, 256, 256);
@@ -83,12 +95,13 @@ function buildStudio(scene) {
 }
 
 function init() {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   // Volle Schärfe, aber nicht mehr Pixel als nötig (große Monitore × hohe Pixeldichte überlasten manche Grafikkarten)
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, innerWidth > 1300 ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, LITE || innerWidth > 1300 ? 1.5 : 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
   renderer.domElement.className = 'v3-canvas';
   renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); if (S && S.onFail) S.onFail(); });
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x060607);
@@ -118,7 +131,7 @@ function init() {
 
 function loadCar(st) {
   const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-  return new Promise((res, rej) => loader.load(MODEL, gltf => {
+  return preload().then(data => new Promise((res, rej) => loader.parse(data, 'images/', gltf => {
     const car = gltf.scene;
     const PAINT = /silver/i, done = new Map();
     car.traverse(o => {
@@ -148,7 +161,7 @@ function loadCar(st) {
       m.material = mats.length === 1 ? mats[0] : mats; m.castShadow = false;
     }); }
     st.scene.add(car); st.car = car; res(car);
-  }, undefined, rej));
+  }, rej)));
 }
 
 /* ---------- Kamera und Teile ---------- */
@@ -170,6 +183,8 @@ function apply() {
   const drop = camera.aspect < 0.8 ? 1.15 : 0;   // Hochformat: Auto im oberen Teil, unten liegen Liste und Weiter
   camera.lookAt(cam.look.x, cam.look.y - drop, cam.look.z);
   if (S.car) {
+    const pose = open.L + '|' + open.R + '|' + open.hood;
+    if (pose !== S.pose) { S.pose = pose; S.renderer.shadowMap.needsUpdate = true; }
     parts.L.rotation.y = S.rest.L + OPEN.L * open.L;
     parts.R.rotation.y = S.rest.R + OPEN.R * open.R;
     parts.hood.rotation.z = OPEN.hood * open.hood;
@@ -211,14 +226,21 @@ function turnPose(t) {
 }
 function studioTurn(done) {
   cancelAnimationFrame(S.raf);
-  const t0 = performance.now();
+  const t0 = performance.now(); let n = 0, checked = false;
   const step = now => {
     const t = clamp((now - t0) / TURN_MS);
+    // Ruckelt es (unter ca. 22 Bilder/s), Bodenspiegelung aus und Auflösung runter
+    if (!checked && ++n > 3 && now - t0 > 500) { checked = true; if ((now - t0) / n > 45) economy(); }
     turnPose(t);
     if (t < 1 && S.host && S.host.isConnected) S.raf = requestAnimationFrame(step);
     else { S.gold.intensity = 0; apply(); if (done) done(); }
   };
   S.raf = requestAnimationFrame(step);
+}
+
+function economy() {
+  const m = S.scene.getObjectByName('mirror'); if (m) m.visible = false;
+  S.renderer.setPixelRatio(1); resize();
 }
 
 function resize() {
@@ -252,14 +274,17 @@ export function mount(host, opts) {
   S.sel = now.slice(); S.host = host; host.appendChild(S.renderer.domElement);
   if (!S.ro) S.ro = new ResizeObserver(resize);
   S.ro.disconnect(); S.ro.observe(host);
+  S.onFail = opts.onFail; clearTimeout(S.wait); S.gold.intensity = 0;
   const r = host.getBoundingClientRect(); S.camera.aspect = r.width / (r.height || 1);
-  return S.ready.then(() => {
+  // Grafikprogramme im Hintergrund vorbereiten, damit das Handy beim ersten Bild nicht einfriert (höchstens 4 s warten)
+  if (!S.warm) S.warm = S.ready.then(() => Promise.race([
+    S.renderer.compileAsync(S.scene, S.camera).catch(() => {}), new Promise(r => setTimeout(r, 4000))]));
+  return S.warm.then(() => {
     if (!host.isConnected) return;
-    S.onFail = opts.onFail;
     resize();
     if (!selfTest()) { if (opts.onFail) opts.onFail(); return; }
-    host.classList.add('v3-ready');
-    if (opts.play) {
+    host.classList.add('v3-ready'); if (opts.onReady) opts.onReady();
+    if (opts.play()) {
       S.onDone = opts.onDone; S.focus = null; S.open = { L: 0, R: 0, hood: 0, roof: 0 };
       resize(); turnPose(0); clearTimeout(S.wait);
       S.wait = setTimeout(() => studioTurn(() => {
