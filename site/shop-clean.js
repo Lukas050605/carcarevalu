@@ -361,6 +361,13 @@ function Kunde(){
     var now = Date.now(), open = todayAt(S.oeffnet, now), close = todayAt(S.schliesst, now);
     var fresh = B && B.updatedAt > now - 15 * 60000 && dayKey(B.updatedAt) === dayKey(now);
     var head, own = null, warn = "";
+    /* Heute kein Zelt-Tag (laut „Reservierbare Tage“): nächsten Termin zeigen statt „Heute geöffnet“ */
+    var tage = String(S.tage || "").match(/\d{4}-\d{2}-\d{2}/g) || [], heute = dayKey(now);
+    var naechster = tage.filter(function(x){ return x > heute; }).sort()[0];
+    if (!fresh && naechster && tage.indexOf(heute) < 0){
+      var tag = new Date(dayStart(naechster, "12:00")).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+      return '<div class="label">Nächster Termin</div><div class="cz-card belegung"><p class="bel-head"><b>' + tag + '</b><br>' + esc(S.oeffnet) + ' bis ' + esc(S.schliesst) + ' Uhr · ' + esc(CFG.standort) + '</p></div>';
+    }
     if (now < open) head = 'Heute geöffnet von ' + esc(S.oeffnet) + ' bis ' + esc(S.schliesst) + ' Uhr.';
     else if (now > close) head = 'Für heute ist das Zelt geschlossen.';
     else if (!fresh) head = 'Die aktuelle Belegung ist gerade nicht verfügbar – frag einfach kurz am Zelt.';
@@ -402,7 +409,7 @@ function Kunde(){
     if (idx >= 0){ p = '<div class="progress">'; for (var i = 0; i < STEPS.length; i++) p += '<i class="' + (i <= idx ? "on" : "") + '"></i>'; p += "</div>"; }
     var right = (st.step === "welcome") ? '<button class="chip-btn status-btn" data-act="find" type="button" aria-label="Auto schon abgegeben? Pflege-Status ansehen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 15.6V14l1.9-3.6A2.4 2.4 0 0 1 6.8 9.1h7.1c.8 0 1.5.4 2 1l2.3 2.8 2.4.6c.7.2 1.1.7 1.1 1.4v1.7h-1.6M7.6 16.6h7.6M2.8 16.6h1.6"/><circle cx="6" cy="16.6" r="1.7"/><circle cx="16.9" cy="16.6" r="1.7"/><path d="M9.6 9.1v3.8h8.1"/></svg><span><small>Auto schon abgegeben?</small>Status ansehen</span></button>' :
                 (idx > 0 && !(st.step === "schluessel" && st.jobId)) ? '<button class="chip-btn" data-act="back" type="button">← Zurück</button>' : "";
-    return '<div class="top"><div class="cz-logo"><img src="/favicon.svg" alt="" width="40" height="40"></div><div class="top-t"><b>CCV Shop &amp; Clean</b><span>Pop-up-Zelt · ' + esc(CFG.standort) + '</span></div>' + right + '</div>' + p;
+    return '<div class="top"><div class="cz-logo"><img src="/favicon-192.png?v=2" alt="" width="40" height="40"></div><div class="top-t"><b>CCV Shop &amp; Clean</b><span>Pop-up-Zelt · ' + esc(CFG.standort) + '</span></div>' + right + '</div>' + p;
   }
 
   function vWelcome(){
@@ -1032,7 +1039,7 @@ function Team(){
   }
 
   function vLogin(){
-    return '<div class="top"><div class="cz-logo"><img src="/favicon.svg" alt="" width="40" height="40"></div><div class="top-t"><b>CCV Shop &amp; Clean</b><span>Team-Login</span></div></div>' +
+    return '<div class="top"><div class="cz-logo"><img src="/favicon-192.png?v=2" alt="" width="40" height="40"></div><div class="top-t"><b>CCV Shop &amp; Clean</b><span>Team-Login</span></div></div>' +
       '<div class="cz-card"><div class="field" style="margin-top:0"><label for="ccvMail">E-Mail</label><input id="ccvMail" type="email" autocomplete="username" value="' + esc(CFG.adminEmail) + '"></div>' +
       '<div class="field"><label for="ccvPw">Passwort</label><input id="ccvPw" type="password" autocomplete="current-password"></div>' +
       (err ? '<div class="err">' + esc(err) + '</div>' : '') +
@@ -1116,7 +1123,7 @@ function Team(){
     var mins = paid.reduce(function(s,j){ return s + (j.workMin || 0); }, 0);
     var sec = function(title, arr, fn, emptyTxt){ return '<div class="label">' + title + (arr.length ? " (" + arr.length + ")" : "") + '</div>' + (arr.length ? arr.map(fn).join("") : '<div class="empty">' + emptyTxt + '</div>'); };
 
-    return '<div class="top"><div class="cz-logo"><img src="/favicon.svg" alt="" width="40" height="40"></div><div class="top-t"><b>Shop &amp; Clean · Kasse</b><span>' + esc(CFG.standort) + ' · ' + euro(S.rateCents) + '/Min</span></div>' +
+    return '<div class="top"><div class="cz-logo"><img src="/favicon-192.png?v=2" alt="" width="40" height="40"></div><div class="top-t"><b>Shop &amp; Clean · Kasse</b><span>' + esc(CFG.standort) + ' · ' + euro(S.rateCents) + '/Min</span></div>' +
       '<button class="chip-btn" data-act="settings" type="button">⚙︎</button>' + (DEMO ? "" : '<button class="chip-btn" data-act="logout" type="button">Logout</button>') + '</div>' +
       (err ? '<div class="err">' + esc(err) + '</div>' : '') +
       '<div class="stats"><div class="cz-stat"><small>Umsatz heute</small><b>' + euro(sum) + '</b></div><div class="cz-stat"><small>Autos</small><b>' + paid.length + '</b></div><div class="cz-stat"><small>Ø €/Std</small><b>' + (mins ? euroS(Math.round(sum / mins * 60 / 100) * 100) : "–") + '</b></div></div>' +
