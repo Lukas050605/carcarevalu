@@ -447,6 +447,7 @@
 /* Handy: feste Leiste „Termin buchen“ unten (WhatsApp-Knopf bleibt rechts daneben) */
 (function () {
   var seite = location.pathname.split("/").pop() || "index.html";
+  if (seite.indexOf(".") < 0) seite += ".html"; /* Live-Adressen kommen ohne .html, z. B. /shop-clean */
   if (["shop-clean.html", "shop-clean-team.html", "impressum.html", "datenschutz.html", "agb.html", "widerruf.html", "kuendigen.html", "abo-termin.html"].indexOf(seite) >= 0) return;
   var a = document.createElement("a");
   a.className = "mbar"; a.href = "innenreinigung.html"; a.textContent = "Termin buchen";
