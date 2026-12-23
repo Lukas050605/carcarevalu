@@ -54,7 +54,7 @@ export async function pruefen() {
   if (!process.env.MOLLIE_API_KEY) return 'mollie_schluessel_fehlt';
   if (!process.env.FIREBASE_SERVER_PASSWORD) return 'server_passwort_fehlt';
   if (Date.now() < okBis) return '';
-  try { await token(); } catch { return 'server_login'; }
+  try { await token(); } catch (e) { return 'server_login:' + (String(e.message).match(/[A-Z_]{6,}/) || ['unbekannt'])[0]; }   // nur Fehlercode, nie Zugangsdaten
   try { const r = await rest('system/zahlung'); if (r.status !== 404 && !r.ok) return 'regeln'; } catch { return 'datenbank'; }
   if (!/^live_/.test(process.env.MOLLIE_API_KEY)) return 'mollie_kein_live_schluessel';
   try { const m = await mollie('/methods'); if (!m.count) return 'mollie_keine_zahlungsart'; } catch { return 'mollie_schluessel'; }
