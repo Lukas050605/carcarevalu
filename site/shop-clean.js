@@ -27,6 +27,9 @@ var CFG = {
 };
 var PAY = { ready: false };   // Mollie-Zahlung eingerichtet? (wird beim Start abgefragt)
 var DEFAULTS = { rateCents: 159, minCents: 2500, graceMin: 15, blockMin: 15, blockCents: 500, plaetze: 1, pufferMin: 5, oeffnet: "10:00", schliesst: "21:00", tage: "2027-01-16", resCents: 500, kulanzMin: 15, resBis: "15:00" };
+/* Preisstand: gespeicherte Minutenpreise aus der Kasse gelten nur, wenn sie nach der Umstellung auf 1,59 € gespeichert wurden */
+var PREIS_STAND = 2;
+function mitPreisen(d){ var s = Object.assign({}, DEFAULTS, d || {}); if (!d || d.preisStand !== PREIS_STAND) s.rateCents = DEFAULTS.rateCents; return s; }
 var ZONES = [
   { id: "cockpit",    label: "Cockpit & Armaturen", car: true },
   { id: "fahrer",     label: "Fahrerplatz",         car: true },
@@ -172,7 +175,7 @@ function DemoStore(){
   function sub(f){ subs.push(f); f(read()); return function(){ subs = subs.filter(function(x){ return x !== f; }); }; }
   function id(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
   return {
-    settings: function(cb){ return sub(function(d){ cb(Object.assign({}, DEFAULTS, d.settings)); }); },
+    settings: function(cb){ return sub(function(d){ cb(mitPreisen(d.settings)); }); },
     saveSettings: function(s){ var d = read(); d.settings = s; write(d); return Promise.resolve(); },
     belegung: function(cb){ return sub(function(d){ cb(d.belegung || null); }); },
     createRes: function(r){ var d = read(), i = id(); d.res = d.res || {}; d.belegt = d.belegt || {}; d.res[i] = r; d.belegt[i] = { day: r.day, from: r.from, to: r.to, paid: false, createdAt: r.createdAt }; write(d); return Promise.resolve(i); },
@@ -207,7 +210,7 @@ function FireStore(){
   var db = firebase.firestore(), auth = firebase.auth();
   function withId(s){ return s.exists ? Object.assign({ id: s.id }, s.data()) : null; }
   return {
-    settings: function(cb){ return db.doc("einstellungen/preise").onSnapshot(function(s){ cb(Object.assign({}, DEFAULTS, s.exists ? s.data() : {})); }, function(){ cb(Object.assign({}, DEFAULTS)); }); },
+    settings: function(cb){ return db.doc("einstellungen/preise").onSnapshot(function(s){ cb(mitPreisen(s.exists ? s.data() : null)); }, function(){ cb(Object.assign({}, DEFAULTS)); }); },
     saveSettings: function(s){ return db.doc("einstellungen/preise").set(s); },
     belegung: function(cb){ return db.doc("einstellungen/belegung").onSnapshot(function(s){ cb(s.exists ? s.data() : null); }, function(){ cb(null); }); },
     createRes: function(r){
@@ -1197,7 +1200,7 @@ function Team(){
     on('[data-act="closeSettings2"]', "click", function(){ settingsOpen = false; render(); });
     on('[data-act="saveSettings"]', "click", function(){
       var n = function(id, fb){ var v = parseFloat(String($("#" + id).value).replace(",", ".")); return isNaN(v) || v < 0 ? fb : v; };
-      var s = { rateCents: Math.round(n("ccvSRate", S.rateCents/100)*100), minCents: Math.round(n("ccvSMin", S.minCents/100)*100),
+      var s = { preisStand: PREIS_STAND, rateCents: Math.round(n("ccvSRate", S.rateCents/100)*100), minCents: Math.round(n("ccvSMin", S.minCents/100)*100),
         graceMin: Math.round(n("ccvSGrace", S.graceMin)), blockMin: Math.max(1, Math.round(n("ccvSBlock", S.blockMin))), blockCents: Math.round(n("ccvSBlockC", S.blockCents/100)*100),
         plaetze: Math.max(1, Math.round(n("ccvSPl", S.plaetze))), pufferMin: Math.round(n("ccvSPuf", S.pufferMin)),
         oeffnet: $("#ccvSOpen").value || S.oeffnet, schliesst: $("#ccvSClose").value || S.schliesst,
