@@ -284,3 +284,5 @@ html.sc-full body > header,html.sc-full .site-header{z-index:1!important}
   html.print-beleg #ccvBeleg{position:absolute;left:0;top:0;width:100%;box-shadow:none;border:0}
   html.print-beleg #ccvBeleg button{display:none}
 }
+
+#ccv-zelt .start-preis{grid-column:1/-1;margin:14px 0 0;background:linear-gradient(108deg,#dfc593,#d2b37d);color:#211a0d;border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.4}

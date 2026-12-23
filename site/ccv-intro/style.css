@@ -394,3 +394,7 @@ footer a:hover{color:var(--gold);text-decoration:underline;text-underline-offset
 
 .short{display:none}
 @media (max-width:900px){.long{display:none}.short{display:inline}}
+
+/* Original-Logo VALU im Kopf */
+.logo-valu{display:block;width:auto;height:3.4rem}
+@media(max-width:600px){.logo-valu{height:2.7rem}}

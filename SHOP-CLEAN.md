@@ -15,5 +15,3 @@ Browser (zum Testen). Für den Live-Betrieb Firebase-Projekt anlegen (Firestore 
 E-Mail/Passwort-Login für info@carcarevalu.de, Regeln aus `firebase/firestore.rules`) und die Web-Config in `CFG.firebase` eintragen.
 
 Preise (Minutenpreis, Mindestbetrag, Abholzeit, Standgebühr) änderst du in der Kasse unter ⚙︎.
-
-**Preis-Automatik:** Ab 12 bezahlten Autos an einem Tag steigt der Minutenpreis nach Ladenschluss um 0,10 €, höchstens bis 1,59 €. Unter 8 Autos sinkt er um 0,10 €, mindestens 1,29 €. Läuft, sobald die Kasse nach Ladenschluss (oder in den 14 Tagen danach) mit Login geöffnet ist. Einstellbar unter ⚙︎. Feste Seiten nennen deshalb keinen Minutenpreis.
