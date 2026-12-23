@@ -51,15 +51,17 @@ function zonenVon(j){ return (j.prefs || []).filter(function(p){ return p.indexO
 
 /* Gewinn eines Tages aus den bezahlten Aufträgen. kosten kommen vom Server (nur mit Kassen-Login). */
 var MOLLIE_PCT = .018, MOLLIE_FIX = 25;
-function tagesKosten(k){ return Math.round((k.mieteMonat + k.versMonat) / Math.max(1, k.samstage) + k.helferStd * k.lohn * (1 + k.nebenPct / 100)); }
+function eigenLohn(k){ return Math.round((k.eigenStd || 0) * (k.eigenLohn || 0)); }
+function ausgabenTag(k){ return Math.round((k.mieteMonat + k.versMonat) / Math.max(1, k.samstage) + k.helferStd * k.lohn * (1 + k.nebenPct / 100)); }
+function tagesKosten(k){ return ausgabenTag(k) + eigenLohn(k); }   // mit deinem eigenen Lohn
 function tagStand(list, s, k){
   var r = { n: list.length, umsatz: 0, min: 0, rate: 0, kosten: 0, gewinn: 0 };
   list.forEach(function(j){ r.umsatz += (j.paidCents || 0) + (j.depositCents || 0); r.min += j.workMin || 0; if (j.rateCents) r.rate = j.rateCents; });
   if (k){ r.kosten = tagesKosten(k) + r.n * (k.material + MOLLIE_FIX) + Math.round(r.umsatz * MOLLIE_PCT); r.gewinn = r.umsatz - r.kosten; }
   return r;
 }
-/* Preis pro Minute, ab dem ein voller Tag (autos) die Kosten deckt */
-function deckPreis(k, autos, schnitt){ return Math.ceil(((tagesKosten(k) / autos + k.material + MOLLIE_FIX) / (1 - MOLLIE_PCT)) / schnitt); }
+/* Preis pro Minute, ab dem ein voller Tag (autos) die echten Ausgaben deckt – ohne eigenen Lohn, damit der Preis bei wenig Kunden noch sinken kann */
+function deckPreis(k, autos, schnitt){ return Math.ceil(((ausgabenTag(k) / autos + k.material + MOLLIE_FIX) / (1 - MOLLIE_PCT)) / schnitt); }
 /* So viele Autos braucht es beim aktuellen Preis bis zum Gewinn */
 function autosBisGewinn(k, s, schnitt){ var je = Math.max(s.minCents, schnitt * s.rateCents) * (1 - MOLLIE_PCT) - MOLLIE_FIX - k.material; return je > 0 ? Math.floor(tagesKosten(k) / je) + 1 : 0; }
 
@@ -1271,7 +1273,7 @@ function Team(){
     var kopf = paid.length ? '<b style="color:' + (g.gewinn >= 0 ? '#2f7a45' : 'var(--danger)') + '">' + (g.gewinn >= 0 ? 'Gewinn heute: ' : 'Noch bis zum Gewinn: ') + euro(Math.abs(g.gewinn)) + '</b>' : '<b>Gewinn ab ' + brauch + ' Autos am Tag</b>';
     return '<div class="cz-card" style="margin-top:10px;">' + kopf + '<p class="small" style="margin-top:4px;">' +
       (paid.length ? 'Umsatz ' + euro(g.umsatz) + ', Kosten ' + euro(g.kosten) + '. Bei ' + euro(S.rateCents) + '/Min lohnt sich der Tag ab etwa ' + brauch + ' Autos.' :
-        'Bei ' + euro(S.rateCents) + '/Min und rund ' + Math.round(m) + ' Min je Auto. Feste Kosten pro Tag: ' + euro(tk) + '.') + ' Nach Material und Mollie, vor Steuern und ohne deinen eigenen Lohn.</p></div>';
+        'Bei ' + euro(S.rateCents) + '/Min und rund ' + Math.round(m) + ' Min je Auto. Feste Kosten pro Tag: ' + euro(tk) + '.') + ' ' + (eigenLohn(kosten) ? 'Dein Lohn von ' + euro(eigenLohn(kosten)) + ' ist schon abgezogen. Ohne ihn sind die Ausgaben ab ' + autosBisGewinn(Object.assign({}, kosten, { eigenStd: 0 }), S, m) + ' Autos gedeckt. ' : 'Dein eigener Lohn ist nicht eingerechnet. ') + 'Vor Steuern.</p></div>';
   }
   setInterval(autoPreis, 5 * 60000);
   var belTag = "";
@@ -1459,7 +1461,8 @@ function Team(){
   }
 
   var KF = [["mieteMonat", "Stellplatz pro Monat (€)", 1, "0.5"], ["versMonat", "Versicherung pro Monat (€)", 1, "0.5"], ["samstage", "Öffnungstage pro Monat", 0, "1"], ["helferStd", "Helfer-Stunden pro Tag", 0, "0.5"],
-    ["lohn", "Stundenlohn Helfer (€)", 1, "0.5"], ["nebenPct", "Lohnnebenkosten (%)", 0, "1"], ["material", "Material pro Auto (€)", 1, "0.5"]];
+    ["lohn", "Stundenlohn Helfer (€)", 1, "0.5"], ["nebenPct", "Lohnnebenkosten (%)", 0, "1"], ["material", "Material pro Auto (€)", 1, "0.5"],
+    ["eigenStd", "Deine Stunden pro Tag", 0, "0.5"], ["eigenLohn", "Dein Stundenlohn (€)", 1, "0.5"]];
   function vSettings(){
     var f = function(id, label, val, step, hint){ return '<div class="field"><label for="' + id + '">' + label + '</label><input id="' + id + '" class="cz-mono" type="number" min="0" step="' + step + '" inputmode="decimal" value="' + val + '">' + (hint ? '<div class="hint">' + hint + '</div>' : '') + '</div>'; };
     return '<div class="ov" data-act="closeSettings"><div class="sheet" data-stop-close>' +
