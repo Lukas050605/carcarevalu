@@ -26,7 +26,7 @@ var CFG = {
   firma: "CAR CARE VALU"
 };
 var PAY = { ready: false };   // Mollie-Zahlung eingerichtet? (wird beim Start abgefragt)
-var DEFAULTS = { rateCents: 90, minCents: 2500, graceMin: 15, blockMin: 15, blockCents: 500, plaetze: 1, pufferMin: 5, oeffnet: "10:00", schliesst: "21:00", tage: "2027-01-16", resCents: 500, kulanzMin: 15, resBis: "15:00" };
+var DEFAULTS = { rateCents: 159, minCents: 2500, graceMin: 15, blockMin: 15, blockCents: 500, plaetze: 1, pufferMin: 5, oeffnet: "10:00", schliesst: "21:00", tage: "2027-01-16", resCents: 500, kulanzMin: 15, resBis: "15:00" };
 var ZONES = [
   { id: "cockpit",    label: "Cockpit & Armaturen", car: true },
   { id: "fahrer",     label: "Fahrerplatz",         car: true },
@@ -772,7 +772,7 @@ function Kunde(){
       '<button class="cz-btn-link" data-act="home" type="button">Zurück zum Start</button>';
   }
 
-  /* Wie viele Minuten der Mindestbetrag abdeckt (z. B. 25 € / 0,90 € → 27 Min) */
+  /* Wie viele Minuten der Mindestbetrag abdeckt (z. B. 25 € / 1,59 € → 15 Min) */
   function inklMin(){ return Math.floor(S.minCents / S.rateCents); }
   /* Hinweis unter dem Live-Preis */
   function minNote(j){

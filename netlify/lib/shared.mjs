@@ -1,7 +1,7 @@
 // Gemeinsame Helfer: Firebase-Zugang (Admin) und Preisberechnung – identisch zur App (shop-clean.js → calc)
 import admin from 'firebase-admin';
 
-export const DEFAULTS = { rateCents: 90, minCents: 2500, graceMin: 15, blockMin: 15, blockCents: 500 };
+export const DEFAULTS = { rateCents: 159, minCents: 2500, graceMin: 15, blockMin: 15, blockCents: 500 };
 
 export function ready() {
   return !!(process.env.MOLLIE_API_KEY && process.env.FIREBASE_SERVICE_ACCOUNT);
