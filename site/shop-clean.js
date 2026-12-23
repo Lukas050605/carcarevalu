@@ -25,27 +25,88 @@ var CFG = {
   firma: "CAR CARE VALU"
 };
 var PAY = { ready: false };   // Mollie-Zahlung eingerichtet? (wird beim Start abgefragt)
-var DEFAULTS = { rateCents: 129, minCents: 2500, autoAn: true, autoAb: 12, autoPlus: 10, autoMax: 159, autoUnter: 8, autoMin: 129, autoTag: "", autoInfo: "", treueAn: true, treueCents: 500, treueTage: 30, graceMin: 15, blockMin: 15, blockCents: 500, plaetze: 1, pufferMin: 5, oeffnet: "10:00", schliesst: "21:00", tage: "2027-01-16", resCents: 500, kulanzMin: 15, resBis: "15:00" };
+var DEFAULTS = { rateCents: 129, minCents: 2500, autoAn: true, autoAb: 12, autoPlus: 10, autoMax: 159, autoUnter: 8, autoMin: 129, autoTag: "", autoInfo: "", exAuf: {}, exAus: {}, treueAn: true, treueCents: 500, treueTage: 30, graceMin: 15, blockMin: 15, blockCents: 500, plaetze: 1, pufferMin: 5, oeffnet: "10:00", schliesst: "21:00", tage: "2027-01-16", resCents: 500, kulanzMin: 15, resBis: "15:00" };
 /* Preisstand: gespeicherte Minutenpreise aus der Kasse gelten nur, wenn sie nach der letzten Umstellung (1,29 €) gespeichert wurden */
 var PREIS_STAND = 3;
-/* Preis-Automatik: ab autoAb bezahlten Autos an einem Tag steigt der Minutenpreis um autoPlus Cent, höchstens bis autoMax.
-   Bei weniger als autoUnter Autos sinkt er um dieselbe Stufe, mindestens autoMin. Eingetragene Öffnungstage ohne Kunden zählen als 0 Autos.
-   Gewertet wird jeder Tag nur einmal und erst nach Ladenschluss. cur = gespeicherte Einstellungen, jobs = Aufträge der letzten 14 Tage */
-function autoPreisNeu(cur, jobs, now){
+/* Extras mit Festpreis. Der Preis folgt dem Minutenpreis: (Aufwand in Min × Minutenpreis + Material), auf volle Euro gerundet,
+   plus Anpassung nach Nachfrage (exAuf). ab = Mindest-Einkaufszeit, damit es zeitlich passt. */
+var EXTRAS = [
+  { id: "sitze", label: "Sitze intensiv reinigen", txt: "Flecken und Polster extra behandelt. Die Sitze können danach noch leicht feucht sein.", min: 8, mat: 200, ab: 30 },
+  { id: "tierhaar", label: "Tierhaare entfernen", txt: "Haare aus Polstern, Teppich und Kofferraum.", min: 7, mat: 50, ab: 30 },
+  { id: "leder", label: "Leder pflegen", txt: "Ledersitze reinigen und eincremen.", min: 6, mat: 200, ab: 30 }
+];
+function extraDef(id){ return EXTRAS.find(function(x){ return x.id === id; }); }
+function extraPreis(id, s){
+  var x = extraDef(id); if (!x || (s.exAus || {})[id]) return 0;
+  var basis = Math.ceil((x.min * s.rateCents + x.mat) / 100) * 100, plus = (s.exAuf || {})[id] || 0;
+  return Math.round(Math.max(basis * .7, Math.min(basis * 1.3, basis + plus)) / 100) * 100;
+}
+/* Extras eines Auftrags: von der Kasse bestätigt (extras) oder aus der Auswahl des Kunden (prefs „x:sitze:1300“) */
+function extrasVon(j){
+  if (j.extras) return j.extras;
+  return (j.prefs || []).map(function(p){ var m = /^x:([a-z]+):(\d{3,4})$/.exec(p); return m && extraDef(m[1]) ? { id: m[1], cents: +m[2] } : null; }).filter(Boolean);
+}
+function extraSumme(j){ return typeof j.extraCents === "number" ? j.extraCents : extrasVon(j).reduce(function(s, x){ return s + x.cents; }, 0); }
+function zonenVon(j){ return (j.prefs || []).filter(function(p){ return p.indexOf("x:") !== 0; }); }
+
+/* Gewinn eines Tages aus den bezahlten Aufträgen. kosten kommen vom Server (nur mit Kassen-Login). */
+var MOLLIE_PCT = .018, MOLLIE_FIX = 25;
+function tagesKosten(k){ return Math.round((k.mieteMonat + k.versMonat) / Math.max(1, k.samstage) + k.helferStd * k.lohn * (1 + k.nebenPct / 100)); }
+function tagStand(list, s, k){
+  var r = { n: list.length, umsatz: 0, min: 0, rate: 0, kosten: 0, gewinn: 0 };
+  list.forEach(function(j){ r.umsatz += (j.paidCents || 0) + (j.depositCents || 0); r.min += j.workMin || 0; if (j.rateCents) r.rate = j.rateCents; });
+  if (k){ r.kosten = tagesKosten(k) + r.n * (k.material + MOLLIE_FIX) + Math.round(r.umsatz * MOLLIE_PCT); r.gewinn = r.umsatz - r.kosten; }
+  return r;
+}
+/* Preis pro Minute, ab dem ein voller Tag (autos) die Kosten deckt */
+function deckPreis(k, autos, schnitt){ return Math.ceil(((tagesKosten(k) / autos + k.material + MOLLIE_FIX) / (1 - MOLLIE_PCT)) / schnitt); }
+/* So viele Autos braucht es beim aktuellen Preis bis zum Gewinn */
+function autosBisGewinn(k, s, schnitt){ var je = Math.max(s.minCents, schnitt * s.rateCents) * (1 - MOLLIE_PCT) - MOLLIE_FIX - k.material; return je > 0 ? Math.floor(tagesKosten(k) / je) + 1 : 0; }
+
+/* Preis-Automatik, einmal je Öffnungstag nach Ladenschluss:
+   1. Viel los (ab autoAb Autos oder Zelt zu 80 % belegt): Preis rauf.
+   2. Wenig los (unter autoUnter): Preis runter, aber nie unter autoMin und nie unter den Preis, der einen vollen Tag deckt.
+   3. Dazwischen: Gewinn mit dem letzten Tag zu einem anderen Preis vergleichen. War es jetzt besser, weiter in diese Richtung, sonst zurück.
+   Danach die Extras: oft gewählt → 1 € teurer, kaum gewählt → 1 € günstiger.
+   cur = gespeicherte Einstellungen, jobs = Aufträge der letzten 60 Tage */
+function autoPreisNeu(cur, jobs, now, k){
   var heute = dayKey(now), offen = jobs.some(function(j){ return ["angemeldet","laeuft","gestoppt"].indexOf(j.status) >= 0 && dayKey(j.createdAt) === heute; });
-  var d = new Date(now), zu = String(cur.schliesst || "21:00").split(":"), nachSchluss = d.getHours() * 60 + d.getMinutes() >= (+zu[0]) * 60 + (+zu[1]);
-  var tage = {}; jobs.forEach(function(j){ if (j.status === "bezahlt" && j.paidAt){ var k = dayKey(j.paidAt); tage[k] = (tage[k] || 0) + 1; } });
-  String(cur.tage || "").split(",").forEach(function(k){ k = k.trim(); if (/^\d{4}-\d\d-\d\d$/.test(k) && !tage[k] && new Date(k + "T12:00").getTime() > now - 14*86400000) tage[k] = 0; });
-  var neu = Object.assign({}, cur, { preisStand: PREIS_STAND }), geaendert = false;
-  Object.keys(tage).sort().forEach(function(k){
-    if (k <= (neu.autoTag || "") || k > heute || (k === heute && (!nachSchluss || offen))) return;
-    neu.autoTag = k; geaendert = true;
+  var d = new Date(now), zu = String(cur.schliesst || "21:00").split(":"), auf = String(cur.oeffnet || "10:00").split(":"), nachSchluss = d.getHours() * 60 + d.getMinutes() >= (+zu[0]) * 60 + (+zu[1]);
+  var offenMin = Math.max(60, (+zu[0]) * 60 + (+zu[1]) - (+auf[0]) * 60 - (+auf[1])) * Math.max(1, cur.plaetze || 1);
+  var tage = {};
+  jobs.forEach(function(j){ if (j.status === "bezahlt" && j.paidAt){ var t = dayKey(j.paidAt); (tage[t] = tage[t] || []).push(j); } });
+  String(cur.tage || "").split(",").forEach(function(t){ t = t.trim(); if (/^\d{4}-\d\d-\d\d$/.test(t) && !tage[t] && new Date(t + "T12:00").getTime() > now - 14*86400000) tage[t] = []; });
+  var alleTage = Object.keys(tage).sort(), neu = Object.assign({}, cur, { preisStand: PREIS_STAND }), geaendert = false;
+  alleTage.forEach(function(t, i){
+    if (t <= (neu.autoTag || "") || t > heute || (t === heute && (!nachSchluss || offen))) return;
+    neu.autoTag = t; geaendert = true;
     if (neu.autoAn === false) return;
-    var alt = neu.rateCents;
-    if (tage[k] >= neu.autoAb && alt < neu.autoMax) neu.rateCents = Math.min(neu.autoMax, alt + neu.autoPlus);
-    else if (tage[k] < neu.autoUnter && tage[k] < neu.autoAb && alt > neu.autoMin) neu.rateCents = Math.max(neu.autoMin, alt - neu.autoPlus);
+    var alt = neu.rateCents, h = tagStand(tage[t], neu, k), voll = h.n ? (h.min + h.n * ((neu.pufferMin || 0) + 5)) / offenMin : 0, richtung = 0, grund = "";
+    var schnitt = h.n >= 3 ? h.min / h.n : 25;
+    if (h.n >= neu.autoAb || voll >= .8){ richtung = 1; grund = "viel los"; }
+    else if (h.n < neu.autoUnter){ richtung = -1; grund = "wenig los"; }
+    else if (k){
+      var vor = alleTage.slice(0, i).reverse().map(function(x){ return tagStand(tage[x], neu, k); }).find(function(x){ return x.n && x.rate && h.rate && x.rate !== h.rate; });
+      if (vor){ richtung = (h.rate > vor.rate ? 1 : -1) * (h.gewinn > vor.gewinn ? 1 : -1); grund = "lohnt sich mehr"; }
+      else if (h.gewinn < 0){ richtung = 1; grund = "Kosten noch nicht gedeckt"; }
+    }
+    var unten = neu.autoMin; if (k) unten = Math.max(unten, Math.min(neu.autoMax, deckPreis(k, neu.autoAb, schnitt)));
+    if (richtung > 0 && alt < neu.autoMax) neu.rateCents = Math.min(neu.autoMax, alt + neu.autoPlus);
+    else if (richtung < 0 && alt > unten) neu.rateCents = Math.max(unten, alt - neu.autoPlus);
+    if (h.n >= 5){
+      var aufs = Object.assign({}, neu.exAuf);
+      EXTRAS.forEach(function(x){
+        if ((neu.exAus || {})[x.id]) return;
+        var q = tage[t].filter(function(j){ return (j.prefs || []).some(function(p){ return p.indexOf("x:" + x.id + ":") === 0; }); }).length / h.n;
+        var step = q >= .4 ? 100 : q < .1 ? -100 : 0; if (!step) return;
+        var probe = Object.assign({}, neu, { exAuf: Object.assign({}, aufs) }), vorher = extraPreis(x.id, probe);
+        probe.exAuf[x.id] = (aufs[x.id] || 0) + step;
+        if (extraPreis(x.id, probe) !== vorher) aufs[x.id] = probe.exAuf[x.id];
+      });
+      neu.exAuf = aufs;
+    }
     if (neu.rateCents === alt) return;
-    neu.autoInfo = k.split("-").reverse().join(".") + ": " + tage[k] + (tage[k] === 1 ? " Auto" : " Autos") + ", Preis von " + euro(alt) + " auf " + euro(neu.rateCents) + (neu.rateCents > alt ? " erhöht" : " gesenkt");
+    neu.autoInfo = t.split("-").reverse().join(".") + ": " + h.n + (h.n === 1 ? " Auto" : " Autos") + ", " + grund + ", Preis von " + euro(alt) + " auf " + euro(neu.rateCents) + (neu.rateCents > alt ? " erhöht" : " gesenkt");
   });
   return geaendert ? neu : null;
 }
@@ -80,7 +141,7 @@ var TIERS = [
   { ab: 0,  name: "Schnell-Auffrischung", txt: "Grob aussaugen (Fußräume & Sitze), Cockpit abwischen, Müll raus." },
   { ab: 25, name: "Basis-Pflege",         txt: "Komplett aussaugen inkl. Fußmatten, Cockpit, Mittelkonsole & Ablagen sauber." },
   { ab: 45, name: "Gründliche Pflege",    txt: "Alles aus der Basis-Pflege plus Scheiben innen, Kofferraum, Türverkleidungen und Türeinstiege." },
-  { ab: 75, name: "Rundum-Pflege",        txt: "Alles aus der gründlichen Pflege plus Detailarbeit: Fugen, Lüftungsdüsen, Polsterflecken angehen." }
+  { ab: 75, name: "Rundum-Pflege",        txt: "Alles aus der gründlichen Pflege plus Detailarbeit: Fugen, Lüftungsdüsen und hartnäckige Stellen." }
 ];
 function tierOf(min){ var t = TIERS[0]; TIERS.forEach(function(x){ if (min >= x.ab) t = x; }); return t; }
 var IMG = { hero: "hero-car.jpg",
@@ -131,7 +192,8 @@ function calc(j, s, now){
   }
   r.deposit = j.depositCents || 0;
   r.bonus = Math.min(j.bonusCents || 0, r.work);
-  r.total = Math.max(0, r.work + r.fee - r.deposit - r.bonus);
+  r.extra = extraSumme(j);
+  r.total = Math.max(0, r.work + r.extra + r.fee - r.deposit - r.bonus);
   if (j.status === "bezahlt" && typeof j.paidCents === "number"){ r.total = j.paidCents; r.work = j.workCents; r.fee = j.feeCents; r.min = j.workMin; }
   return r;
 }
@@ -216,7 +278,8 @@ function DemoStore(){
   return {
     settings: function(cb){ return sub(function(d){ cb(mitPreisen(d.settings)); }); },
     saveSettings: function(s){ var d = read(); d.settings = s; write(d); return Promise.resolve(); },
-    autoPreis: function(){ var d = read(), n = autoPreisNeu(mitPreisen(d.settings), Object.keys(d.jobs).map(function(k){ return d.jobs[k]; }), Date.now()); if (n){ d.settings = n; write(d); } return Promise.resolve(); },
+    kosten: function(neu){ var d = read(); if (neu){ d.kosten = neu; write(d); } return Promise.resolve(d.kosten || null); },
+    autoPreis: function(kosten){ var d = read(), n = autoPreisNeu(mitPreisen(d.settings), Object.keys(d.jobs).map(function(k){ return d.jobs[k]; }), Date.now(), kosten); if (n){ d.settings = n; write(d); } return Promise.resolve(); },
     letzte: function(){ var d = read(); return Promise.resolve(Object.keys(d.jobs).map(function(k){ return Object.assign({ id: k }, d.jobs[k]); })); },
     belegung: function(cb){ return sub(function(d){ cb(d.belegung || null); }); },
     createRes: function(r){ var d = read(), i = id(); d.res = d.res || {}; d.belegt = d.belegt || {}; d.res[i] = r; d.belegt[i] = { day: r.day, from: r.from, to: r.to, paid: false, createdAt: r.createdAt }; write(d); return Promise.resolve(i); },
@@ -254,10 +317,15 @@ function FireStore(){
   return {
     settings: function(cb){ return db.doc("einstellungen/preise").onSnapshot(function(s){ cb(mitPreisen(s.exists ? s.data() : null)); }, function(){ cb(Object.assign({}, DEFAULTS)); }); },
     saveSettings: function(s){ return db.doc("einstellungen/preise").set(s); },
-    autoPreis: function(){ // nur mit Kassen-Login; Transaktion, damit zwei offene Geräte nicht doppelt erhöhen
-      return db.collection("auftraege").where("createdAt", ">", Date.now() - 14*86400000).get().then(function(qs){
+    kosten: function(neu){   // interne Kosten, liegen nur auf dem Server
+      return auth.currentUser.getIdToken().then(function(tok){
+        return fetch("/.netlify/functions/kosten", { method: neu ? "POST" : "GET", cache: "no-store", headers: { "content-type": "application/json", authorization: "Bearer " + tok }, body: neu ? JSON.stringify(neu) : undefined });
+      }).then(function(r){ if (!r.ok) throw new Error("kosten " + r.status); return r.json(); }).then(function(d){ return d.kosten; });
+    },
+    autoPreis: function(kosten){ // nur mit Kassen-Login; Transaktion, damit zwei offene Geräte nicht doppelt erhöhen
+      return db.collection("auftraege").where("createdAt", ">", Date.now() - 60*86400000).get().then(function(qs){
         var list = qs.docs.map(withId), ref = db.doc("einstellungen/preise");
-        return db.runTransaction(function(t){ return t.get(ref).then(function(s){ var n = autoPreisNeu(mitPreisen(s.exists ? s.data() : null), list, Date.now()); if (n) t.set(ref, n); }); });
+        return db.runTransaction(function(t){ return t.get(ref).then(function(s){ var n = autoPreisNeu(mitPreisen(s.exists ? s.data() : null), list, Date.now(), kosten); if (n) t.set(ref, n); }); });
       });
     },
     letzte: function(tage){ return db.collection("auftraege").where("createdAt", ">", Date.now() - (tage + 2) * 86400000).get().then(function(qs){ return qs.docs.map(withId); }); },
@@ -338,6 +406,7 @@ var store, S = Object.assign({}, DEFAULTS);
 function belegDaten(j, c){
   var d = new Date(j.paidAt || Date.now()), nr = "SC-" + d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0") + "-" + String(j.id || "").slice(0, 6).toUpperCase();
   var rows = [["Datum", d.toLocaleDateString("de-DE") + ", " + hhmm(d.getTime()) + " Uhr"], ["Fahrzeug", j.plate || ""], ["Innenpflege Shop & Clean (" + c.min + " Min)", euro(c.work)]];
+  extrasVon(j).forEach(function(x){ rows.push(["Extra: " + extraDef(x.id).label, euro(x.cents)]); });
   if (c.fee) rows.push(["Standgebühr", euro(c.fee)]);
   if (c.bonus) rows.push(["Treuebonus", "-" + euro(c.bonus)]);
   if (j.depositCents) rows.push(["Reservierung (vorab bezahlt)", "-" + euro(j.depositCents)]);
@@ -417,7 +486,7 @@ function tagesBeleg(tag, liste){
    ========================================================= */
 function Kunde(){
   var MY = "ccvShopClean.meinAuftrag", MYRES = "ccvShopClean.meineReservierung";
-  var st = { step: "welcome", est: 30, plate: "", phone: "", prefs: [], note: "", acc1: false, acc2: false, val: false, key: false, err: "", jobId: null, job: null, confirmStop: false, busy: false, ba: "kofferraum",
+  var st = { step: "welcome", est: 30, plate: "", phone: "", prefs: [], ex: [], note: "", acc1: false, acc2: false, val: false, key: false, err: "", jobId: null, job: null, confirmStop: false, busy: false, ba: "kofferraum",
     rDay: "", rTime: 0, rName: "", rAcc1: false, rAcc2: false, res: null };
   var unsubJob = null;
   var STEPS = ["welcome","zeit","daten","auto","schluessel"];
@@ -604,6 +673,7 @@ function Kunde(){
     '<details class="cz-legal"><summary>Leistung & Preis</summary><div>' +
       '<p>Wir pflegen den Innenraum deines Fahrzeugs nach Zeit. Wir arbeiten die von dir gewählten Bereiche in deiner Reihenfolge ab, soweit die Zeit reicht. Ein bestimmter Umfang oder ein bestimmtes Ergebnis ist nicht vereinbart. Die Übersicht „Was du bekommst“ zeigt nur, was bei einem normal genutzten Fahrzeug ungefähr möglich ist – wie viel wir tatsächlich schaffen, hängt vom Zustand deines Fahrzeugs ab.</p>' +
       '<p>Preis: ' + euro(S.rateCents) + ' pro Minute ab bestätigter Schlüsselübergabe bis zum Stopp. Jede angefangene Minute zählt voll. Mindestbetrag ' + euroS(S.minCents) + ' (deckt die ersten ' + inklMin() + ' Minuten ab). Der in der App angezeigte Schätzpreis ist unverbindlich.</p>' +
+      '<p>Extras: Wählst du ein Extra dazu, kommt der dort angezeigte Festpreis einmalig hinzu. Führen wir ein Extra nicht aus, berechnen wir es nicht.</p>' +
       (treueAktiv(S) ? '<p>Treuebonus: Kommst du innerhalb von ' + S.treueTage + ' Tagen nach einem bezahlten Besuch an einem anderen Öffnungstag wieder, ziehen wir beim zweiten Besuch ' + euroS(S.treueCents) + ' vom Pflegepreis ab. Danach beginnt die Zählung neu. Nutze dafür dasselbe Kennzeichen und dieselbe Handynummer. Keine Barauszahlung.</p>' : '') +
       '<p>Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p></div></details>' +
     '<details class="cz-legal"><summary>Stopp, Abholung & Standgebühr</summary><div>' +
@@ -623,9 +693,25 @@ function Kunde(){
     '<p class="small" style="margin-top:10px;">Anbieter: ' + esc(CFG.firma) + ' · <a href="' + esc(CFG.impressumUrl) + '" target="_blank" rel="noopener">Impressum</a></p>';
   }
 
+  /* Gewählte Extras, die zur Einkaufszeit passen und gerade angeboten werden */
+  function exGewaehlt(){ return st.ex.filter(function(id){ return extraPreis(id, S) && st.est >= extraDef(id).ab; }); }
+  function estPreis(){ return Math.max(S.minCents, st.est * S.rateCents) + exGewaehlt().reduce(function(s, id){ return s + extraPreis(id, S); }, 0); }
+  function extrasHtml(){
+    var l = EXTRAS.filter(function(x){ return extraPreis(x.id, S); }); if (!l.length) return "";
+    var g = exGewaehlt();
+    return '<div class="label">Extras dazu?</div>' + l.map(function(x){
+      var zu = st.est < x.ab, an = g.indexOf(x.id) >= 0;
+      return '<button class="check extra" data-extra="' + x.id + '" type="button" aria-pressed="' + an + '"' + (zu ? ' disabled' : '') + '><span class="box">' + (an ? "✓" : "") + '</span><span class="t"><b>' + x.label + '</b><small>' + (zu ? 'Ab ' + x.ab + ' Minuten Einkaufszeit.' : x.txt) + '</small></span><b class="ex-p">+ ' + euroS(extraPreis(x.id, S)) + '</b></button>';
+    }).join("") + '<p class="small" style="margin-top:6px;">Einmaliger Festpreis zusätzlich zum Minutenpreis. Schaffen wir ein Extra nicht, zahlst du es nicht.</p>';
+  }
+  function bindExtras(){
+    on("[data-extra]", "click", function(e, el){ var id = el.getAttribute("data-extra"), i = st.ex.indexOf(id);
+      if (i >= 0) st.ex.splice(i, 1); else st.ex.push(id); st._keepScroll = true; render(); });
+  }
+
   function vZeit(){
     var back = new Date(Date.now() + st.est * 60000);
-    var est = Math.max(S.minCents, st.est * S.rateCents);
+    var est = estPreis();
     var chipsHtml = [15,20,30,45,60,90].map(function(m){ return '<button class="chip" data-min="' + m + '" type="button" aria-pressed="' + (st.est === m) + '">' + m + ' Min</button>'; }).join("");
     return '<h2 class="h2">Wie lange gehst du ungefähr einkaufen?</h2><p class="cz-lead">Nur eine Schätzung – bezahlt wird die echte Zeit bis zum Stopp.</p>' +
       '<div class="time-big"><b class="cz-mono" id="ccvEstMin">' + st.est + '</b><span>Minuten</span></div>' +
@@ -633,6 +719,7 @@ function Kunde(){
       '<div class="cz-chips">' + chipsHtml + '</div>' +
       '<div class="est"><div><div class="small">ca. Preis</div><div class="small">zurück ca. <b id="ccvBack" style="font-size:14px;color:var(--ink)">' + hhmm(back) + ' Uhr</b></div></div><b id="ccvEstPrice">' + euro(est) + '</b></div>' +
       '<div class="cz-card tier-now" id="ccvTier">' + tierHtml(st.est) + '</div>' +
+      '<div id="ccvEx">' + extrasHtml() + '</div>' +
       '<div id="ccvBel">' + belegungCard(true) + '</div>' +
       (openDays().length && PAY.ready ? '<button class="cz-btn-link" data-act="toRes" type="button">Lieber einen festen Platz reservieren (' + euroS(S.resCents) + ')</button>' : '') +
       '<button class="cz-btn cz-btn-primary" data-act="next" type="button">Weiter</button>';
@@ -842,7 +929,8 @@ function Kunde(){
         (busyTo > nowK + 60000 ? '<div class="warn" style="margin-top:12px;"><b>Gerade steht noch ein Auto im Zelt.</b> Bitte gib deinen Schlüssel erst ab, wenn der Platz frei ist (ca. ' + hhmm(busyTo) + ' Uhr).</div>' : '') + keySvg +
         '<div class="cz-card center"><div class="plate-badge"><i>D</i><span>' + esc(st.plate.toUpperCase()) + '</span></div>' +
         '<div class="small" style="margin-top:8px;">ca. ' + st.est + ' Min · ' + (st.prefs.length ? st.prefs.map(function(z,i){ return (i+1) + ". " + zoneLabel(z); }).join(", ") : "keine Vorgabe") + '</div>' +
-        (st.prefs.length ? '<div class="small" style="margin-top:4px;">Reihenfolge = Priorität. Was die Zeit nicht hergibt, bleibt offen.</div>' : '') + '</div>' +
+        (st.prefs.length ? '<div class="small" style="margin-top:4px;">Reihenfolge = Priorität. Was die Zeit nicht hergibt, bleibt offen.</div>' : '') +
+        (exGewaehlt().length ? '<div class="small" style="margin-top:8px;"><b>Extras:</b> ' + exGewaehlt().map(function(id){ return extraDef(id).label + " " + euroS(extraPreis(id, S)); }).join(", ") + '</div>' : '') + '</div>' +
         '<button class="check" data-act="val" type="button" aria-pressed="' + st.val + '"><span class="box">' + (st.val ? "✓" : "") + '</span><span class="t">Ich habe meine Wertsachen aus dem Auto genommen.</span></button>' +
         '<button class="check" data-act="key" type="button" aria-pressed="' + st.key + '"><span class="box">' + (st.key ? "✓" : "") + '</span><span class="t">Ich übergebe meinen Fahrzeugschlüssel jetzt an CCV.</span></button>' +
         (st.err ? '<div class="err">' + esc(st.err) + '</div>' : '') +
@@ -926,7 +1014,7 @@ function Kunde(){
     var j = st.job;
     if (!j) return '<div class="empty" style="margin-top:20px;">Auftrag wird geladen…</div><button class="cz-btn-link" data-act="leave" type="button">Neuen Auftrag starten</button>';
     var c = calc(j, S), plate = '<div class="center" style="margin:4px 0 14px;"><div class="plate-badge"><i>D</i><span>' + esc(j.plate) + '</span></div></div>';
-    var prefs = j.prefs && j.prefs.length ? '<div class="tags" style="justify-content:center;margin-top:12px;">' + j.prefs.map(function(p,i){ return '<span class="tag">' + (i+1) + '. ' + esc(zoneLabel(p)) + '</span>'; }).join("") + '</div>' : "";
+    var zonen = zonenVon(j), prefs = zonen.length ? '<div class="tags" style="justify-content:center;margin-top:12px;">' + zonen.map(function(p,i){ return '<span class="tag">' + (i+1) + '. ' + esc(zoneLabel(p)) + '</span>'; }).join("") + '</div>' : "";
 
     if (j.status === "angemeldet" && j.keyStaffAt){
       // Schlüssel ist abgegeben, aber das Auto davor steht noch im Zelt
@@ -944,8 +1032,9 @@ function Kunde(){
       return plate + '<div class="meter"><div class="ml"><span class="live-dot"></span>Wir pflegen dein Auto</div>' +
         '<div class="mt" id="ccvT">' + clock(Date.now() - j.startedAt) + '</div><div class="mp" id="ccvP">' + euro(c.total) + '</div>' +
         '<div class="ms min-note" id="ccvPN">' + minNote(j) + '</div>' +
+        extrasVon(j).map(function(x){ return '<div class="ms">inkl. ' + esc(extraDef(x.id).label) + ' ' + euroS(x.cents) + '</div>'; }).join("") +
         (c.bonus ? '<div class="ms"><b>' + euroS(c.bonus) + ' Treuebonus schon abgezogen – schön, dass du wieder da bist!</b></div>' : '') +
-        '<div class="ms">Start ' + hhmm(j.startedAt) + ' · geplant zurück ca. ' + hhmm(j.startedAt + j.estMin*60000) + '</div>' + prefs + (j.prefs && j.prefs.length > 1 ? '<div class="ms" style="margin-top:6px;font-size:12px;">Wir arbeiten in dieser Reihenfolge, so weit die Zeit reicht.</div>' : '') + '</div>' +
+        '<div class="ms">Start ' + hhmm(j.startedAt) + ' · geplant zurück ca. ' + hhmm(j.startedAt + j.estMin*60000) + '</div>' + prefs + (zonen.length > 1 ? '<div class="ms" style="margin-top:6px;font-size:12px;">Wir arbeiten in dieser Reihenfolge, so weit die Zeit reicht.</div>' : '') + '</div>' +
         (st.confirmStop ?
           '<div class="cz-card" style="margin-top:14px;"><b>Wirklich stoppen?</b><p class="small" style="margin-top:4px;">Ab dann wird nichts mehr gemacht und du hast ' + S.graceMin + ' Min Zeit zum Abholen und Bezahlen.</p>' +
           '<div class="cz-btn-row"><button class="cz-btn cz-btn-secondary" data-act="noStop" type="button">Weiter pflegen</button><button class="cz-btn cz-btn-danger" data-act="yesStop" type="button">Ja, stoppen</button></div></div>'
@@ -959,6 +1048,7 @@ function Kunde(){
         '<div class="ms" id="ccvGs">' + (over ? "Standgebühr: " + c.blocks + " × " + euroS(S.blockCents) : "Zeit zum Abholen & Bezahlen") + '</div></div>' +
         '<div class="cz-card" style="margin-top:12px;"><div class="rows">' +
           '<div class="row"><span>Pflege (' + c.min + ' Min)</span><span class="cz-mono">' + euro(c.work) + '</span></div>' +
+          extrasVon(j).map(function(x){ return '<div class="row"><span>' + esc(extraDef(x.id).label) + '</span><span class="cz-mono">' + euro(x.cents) + '</span></div>'; }).join("") +
           '<div class="row"><span>Standgebühr</span><span class="cz-mono" id="ccvFee">' + euro(c.fee) + '</span></div>' +
           (c.bonus ? '<div class="row"><span>Treuebonus</span><span class="cz-mono">−' + euro(c.bonus) + '</span></div>' : '') +
           (c.deposit ? '<div class="row"><span>Reservierung (bereits bezahlt)</span><span class="cz-mono">−' + euro(c.deposit) + '</span></div>' : '') +
@@ -1016,12 +1106,14 @@ function Kunde(){
     var r = $("#ccvRange");
     if (r) r.addEventListener("input", function(){
       st.est = +r.value; $("#ccvEstMin").textContent = st.est;
-      $("#ccvEstPrice").textContent = euro(Math.max(S.minCents, st.est * S.rateCents));
+      $("#ccvEstPrice").textContent = euro(estPreis());
       $("#ccvBack").textContent = hhmm(Date.now() + st.est * 60000) + " Uhr";
       var tr = $("#ccvTier"); if (tr) tr.innerHTML = tierHtml(st.est);
+      var exb = $("#ccvEx"); if (exb){ exb.innerHTML = extrasHtml(); bindExtras(); }
       var bel = $("#ccvBel"); if (bel) bel.innerHTML = belegungCard(true);
       Array.prototype.forEach.call(root.querySelectorAll("[data-min]"), function(c){ c.setAttribute("aria-pressed", +c.getAttribute("data-min") === st.est); });
     });
+    bindExtras();
     if (st.step === "daten") preload3d();
     if (st.step === "auto") bind3d();
     on("[data-zone]", "click", function(e, el){
@@ -1060,7 +1152,7 @@ function Kunde(){
     var pin = pinOf(st.phone), now = Date.now();
     var job = {
       plate: st.plate.toUpperCase().replace(/\s+/g, " "), plateKey: normPlate(st.plate), phone: st.phone, pin: pin,
-      estMin: st.est, prefs: st.prefs.slice(), note: st.note.slice(0, 300),
+      estMin: st.est, prefs: st.prefs.concat(exGewaehlt().map(function(id){ return "x:" + id + ":" + extraPreis(id, S); })), note: st.note.slice(0, 300),
       status: "angemeldet", createdAt: now, keyCustomerAt: now, consentAt: now,
       startedAt: null, stoppedAt: null, paidAt: null, dayKey: dayKey(now)
     };
@@ -1099,7 +1191,7 @@ function Kunde(){
   }
   function reset(){
     if (unsubJob) unsubJob(); unsubJob = null;
-    st = Object.assign(st, { step: "welcome", queueOk: false, plate: "", phone: "", prefs: [], note: "", acc1: false, acc2: false, val: false, key: false, err: "", jobId: null, job: null, confirmStop: false });
+    st = Object.assign(st, { step: "welcome", queueOk: false, plate: "", phone: "", prefs: [], ex: [], note: "", acc1: false, acc2: false, val: false, key: false, err: "", jobId: null, job: null, confirmStop: false });
     render();
   }
 
@@ -1124,7 +1216,7 @@ function Kunde(){
    TEAM-KASSE (für dich)
    ========================================================= */
 function Team(){
-  var resv = [], jobs = [], user = null, err = "", unsub = null, settingsOpen = false, undoFor = null, stornoFor = null, stornoBusy = false, stornoErr = "", stornoInfo = "";
+  var resv = [], jobs = [], user = null, err = "", unsub = null, settingsOpen = false, undoFor = null, stornoFor = null, stornoBusy = false, stornoErr = "", stornoInfo = "", extraLaeuft = {}, kosten = null, kostenErr = false;
 
   store.settings(function(s){ S = s; if (user) render(); });
   store.onAuth(function(u){
@@ -1132,15 +1224,15 @@ function Team(){
     if (u && !user){ err = "Dieses Konto hat keinen Zugriff."; store.logout(); }
     if (unsub){ unsub(); unsub = null; }
     if (user){
-      unsub = store.all(function(list){ jobs = list; publish(false); autoStart(); treuePruefen(); render(); }, function(e){ err = "Fehler: " + e.message; render(); });
+      unsub = store.all(function(list){ jobs = list; publish(false); autoStart(); treuePruefen(); extrasPruefen(); render(); }, function(e){ err = "Fehler: " + e.message; render(); });
       store.resList(function(list){ resv = list; publish(false); render(); });
-      store.cleanup(); autoPreis(); ladeLetzte();
+      store.cleanup(); ladeKosten(); ladeLetzte();
     }
     render();
   });
 
   var letzte = null, treueLaeuft = {};
-  function ladeLetzte(){ if (user) store.letzte(S.treueTage || 30).then(function(l){ letzte = l; treuePruefen(); if (!settingsOpen) render(); }).catch(function(){}); }
+  function ladeLetzte(){ if (user) store.letzte(Math.max(S.treueTage || 30, 60)).then(function(l){ letzte = l; treuePruefen(); if (!settingsOpen) render(); }).catch(function(){}); }
   setInterval(ladeLetzte, 30 * 60000);
   function treuePruefen(){
     if (!user || !letzte) return;
@@ -1153,7 +1245,34 @@ function Team(){
       store.update(j.id, { bonusCents: b }).catch(function(){ delete treueLaeuft[j.id]; j.bonusCents = 0; });
     });
   }
-  function autoPreis(){ if (user) store.autoPreis().catch(function(){}); }
+  /* Vom Kunden gewählte Extras übernehmen. Gilt der Preis, den er gesehen hat – liegt der weit unter dem aktuellen, gilt der aktuelle. */
+  function extrasFest(j){ return extrasVon(j).map(function(x){ var p = extraPreis(x.id, S); return { id: x.id, cents: p && x.cents < p * .7 ? p : x.cents }; }); }
+  function exSumme(l){ return l.reduce(function(s, x){ return s + x.cents; }, 0); }
+  function extrasPruefen(){
+    if (!user) return;
+    jobs.forEach(function(j){
+      if (["angemeldet","laeuft","gestoppt"].indexOf(j.status) < 0 || j.extras || extraLaeuft[j.id] || !extrasVon(j).length) return;
+      var l = extrasFest(j); extraLaeuft[j.id] = 1;
+      store.update(j.id, { extras: l, extraCents: exSumme(l) }).catch(function(){ delete extraLaeuft[j.id]; });
+    });
+  }
+  function extraZeilen(j){   // mit Knopf zum Entfernen, solange nicht bezahlt
+    var l = extrasVon(j); if (!l.length) return "";
+    return '<div class="ex-list">' + l.map(function(x){ return '<div class="ex-row"><span><b>Extra: ' + esc(extraDef(x.id).label) + '</b> · ' + euroS(x.cents) + '</span><button class="chip-btn" data-exweg="' + j.id + '" data-exid="' + x.id + '" type="button">Entfernen</button></div>'; }).join("") + '</div>';
+  }
+  function ladeKosten(){
+    store.kosten().then(function(k){ kosten = k; kostenErr = !k; }, function(){ kostenErr = true; }).then(function(){ autoPreis(); if (!settingsOpen) render(); });
+  }
+  function autoPreis(){ if (user && (kosten || kostenErr)) store.autoPreis(kosten).catch(function(){}); }
+  function schnittMin(){ var n = 0, m = 0, da = {}; jobs.concat(letzte || []).forEach(function(j){ if (j.status === "bezahlt" && j.workMin && !da[j.id]){ da[j.id] = 1; n++; m += j.workMin; } }); return n >= 3 ? m / n : 25; }
+  function vGewinn(paid){
+    if (!kosten) return kostenErr ? '<div class="cz-card" style="margin-top:10px;"><b>Gewinn</b><p class="small" style="margin-top:4px;">Deine Kosten konnten nicht geladen werden. Trag sie unter ⚙︎ ein oder lade die Seite neu.</p></div>' : '';
+    var m = schnittMin(), g = tagStand(paid, S, kosten), brauch = autosBisGewinn(kosten, S, m), tk = tagesKosten(kosten);
+    var kopf = paid.length ? '<b style="color:' + (g.gewinn >= 0 ? '#2f7a45' : 'var(--danger)') + '">' + (g.gewinn >= 0 ? 'Gewinn heute: ' : 'Noch bis zum Gewinn: ') + euro(Math.abs(g.gewinn)) + '</b>' : '<b>Gewinn ab ' + brauch + ' Autos am Tag</b>';
+    return '<div class="cz-card" style="margin-top:10px;">' + kopf + '<p class="small" style="margin-top:4px;">' +
+      (paid.length ? 'Umsatz ' + euro(g.umsatz) + ', Kosten ' + euro(g.kosten) + '. Bei ' + euro(S.rateCents) + '/Min lohnt sich der Tag ab etwa ' + brauch + ' Autos.' :
+        'Bei ' + euro(S.rateCents) + '/Min und rund ' + Math.round(m) + ' Min je Auto. Feste Kosten pro Tag: ' + euro(tk) + '.') + ' Nach Material und Mollie, vor Steuern und ohne deinen eigenen Lohn.</p></div>';
+  }
   setInterval(autoPreis, 5 * 60000);
   var belTag = "";
   function bezahltProTag(){
@@ -1178,7 +1297,8 @@ function Team(){
   function vAuto(){
     if (S.autoAn === false) return '<p class="small" style="margin:10px 2px 0;">Preis-Automatik ist aus. Aktuell ' + euro(S.rateCents) + '/Min.</p>';
     return '<div class="cz-card" style="margin-top:10px;"><b>Preis-Automatik: ' + euro(S.rateCents) + '/Min</b><p class="small" style="margin-top:4px;">' +
-      'Ab ' + S.autoAb + ' bezahlten Autos am Tag ' + euro(S.autoPlus) + ' rauf, unter ' + S.autoUnter + ' Autos ' + euro(S.autoPlus) + ' runter. Immer nach Ladenschluss, zwischen ' + euro(S.autoMin) + ' und ' + euro(S.autoMax) + '.' +
+      'Ab ' + S.autoAb + ' bezahlten Autos am Tag ' + euro(S.autoPlus) + ' rauf, unter ' + S.autoUnter + ' Autos ' + euro(S.autoPlus) + ' runter. Dazwischen nimmt sie den Preis, der mehr Gewinn gebracht hat. Immer nach Ladenschluss, zwischen ' + euro(S.autoMin) + ' und ' + euro(S.autoMax) + '.' +
+      '<br>Extras: ' + (EXTRAS.filter(function(x){ return extraPreis(x.id, S); }).map(function(x){ return x.label + ' ' + euroS(extraPreis(x.id, S)); }).join(', ') || 'alle aus') + '.' +
       (S.autoInfo ? '<br>Zuletzt: ' + esc(S.autoInfo) : '') + '</p></div>';
   }
 
@@ -1215,11 +1335,11 @@ function Team(){
   }
 
   function prefsTags(j){
-    var t = (j.prefs || []).map(function(p,i){ return '<span class="tag">' + (i+1) + '. ' + esc(zoneLabel(p)) + '</span>'; }).join("");
+    var t = zonenVon(j).map(function(p,i){ return '<span class="tag">' + (i+1) + '. ' + esc(zoneLabel(p)) + '</span>'; }).join("");
     if (!t) t = '<span class="tag n">keine Vorgabe</span>';
     if (j.bonusCents) t = '<span class="tag" style="background:#dff0e3;color:#1f5a33">Stammkunde: −' + euroS(j.bonusCents) + '</span>' + t;
     if (j.note) t += '<span class="tag n">„' + esc(j.note) + '“</span>';
-    return '<div class="tags">' + t + '</div>';
+    return '<div class="tags">' + t + '</div>' + extraZeilen(j);
   }
   function tel(j){ return j.phone ? '<a href="tel:' + esc(digits(j.phone).replace(/^00/, "+")) + '">' + esc(j.phone) + '</a>' : "–"; }
 
@@ -1230,6 +1350,7 @@ function Team(){
   function startJob(j, n){
     var r = matchRes(j), p = { status: "laeuft", startedAt: n, keyStaffAt: j.keyStaffAt || n };
     if (r){ p.depositCents = r.resCents || S.resCents; p.resId = r.id; store.updateRes(r.id, { status: "erschienen", jobId: j.id }, { aus: true }); }
+    if (!j.extras && extrasVon(j).length){ p.extras = extrasFest(j); p.extraCents = exSumme(p.extras); }
     return store.update(j.id, p);
   }
   /* Wartet ein Auto mit abgegebenem Schlüssel und der Platz wird frei, startet seine Zeit automatisch */
@@ -1266,7 +1387,7 @@ function Team(){
   function cardStopped(j){
     var c = calc(j, S), over = c.graceLeft < 0;
     return '<div class="job' + (over ? " over-b" : " warn-b") + '"><div class="job-h"><div class="pl">' + esc(j.plate) + '</div><div class="fig"><span data-g="' + j.id + '">' + (over ? "+" + clock(-c.graceLeft) + " drüber" : clock(c.graceLeft) + " frei") + '</span><b data-tot="' + j.id + '">' + euro(c.total) + '</b></div></div>' +
-      '<div class="meta">Pflege ' + c.min + ' Min = ' + euro(c.work) + ' · Standgebühr <span data-fee="' + j.id + '">' + euro(c.fee) + '</span>' + (c.bonus ? ' · Treuebonus −' + euro(c.bonus) : '') + (c.deposit ? ' · Reservierung −' + euro(c.deposit) : '') + ' · Code ' + esc(j.pin) + ' · ' + tel(j) + '</div>' +
+      '<div class="meta">Pflege ' + c.min + ' Min = ' + euro(c.work) + ' · Standgebühr <span data-fee="' + j.id + '">' + euro(c.fee) + '</span>' + (c.bonus ? ' · Treuebonus −' + euro(c.bonus) : '') + (c.deposit ? ' · Reservierung −' + euro(c.deposit) : '') + ' · Code ' + esc(j.pin) + ' · ' + tel(j) + '</div>' + extraZeilen(j) +
       '<p class="small" style="margin-top:6px;">Nicht mehr am Auto arbeiten. Schlüssel nur gegen Code ' + esc(j.pin) + '.</p>' +
       '<p class="small" style="margin-top:6px;">Der Kunde kann in seiner App online bezahlen – dann springt der Auftrag von selbst auf „bezahlt“.</p>' +
       '<button class="cz-btn cz-btn-primary" data-pay="' + j.id + '" data-via="karte" type="button">Vor Ort mit Karte bezahlt (Mollie Tap)</button></div>';
@@ -1320,7 +1441,7 @@ function Team(){
       '<button class="chip-btn" data-act="settings" type="button">⚙︎</button>' + (DEMO ? "" : '<button class="chip-btn" data-act="logout" type="button">Logout</button>') + '</div>' +
       (err ? '<div class="err">' + esc(err) + '</div>' : '') +
       '<div class="stats"><div class="cz-stat"><small>Umsatz heute</small><b>' + euro(sum) + '</b></div><div class="cz-stat"><small>Autos</small><b>' + paid.length + '</b></div><div class="cz-stat"><small>Ø €/Std</small><b>' + (mins ? euroS(Math.round(sum / mins * 60 / 100) * 100) : "–") + '</b></div></div>' +
-      vAuto() + vBelegung() +
+      vGewinn(paid) + vAuto() + vBelegung() +
       (stornoInfo ? '<div class="start-preis" role="status" style="margin-top:12px;">' + esc(stornoInfo) + '</div>' : '') +
       sec("Reservierungen", resv.filter(function(r){ return r.status === "offen"; }).sort(function(a,b){ return a.from - b.from; }), cardRes, "Keine offenen Reservierungen.") +
       sec("Wartet auf Schlüssel / Start", wait, cardWaiting, "Niemand wartet.") +
@@ -1337,6 +1458,8 @@ function Team(){
       (settingsOpen ? vSettings() : "");
   }
 
+  var KF = [["mieteMonat", "Stellplatz pro Monat (€)", 1, "0.5"], ["versMonat", "Versicherung pro Monat (€)", 1, "0.5"], ["samstage", "Öffnungstage pro Monat", 0, "1"], ["helferStd", "Helfer-Stunden pro Tag", 0, "0.5"],
+    ["lohn", "Stundenlohn Helfer (€)", 1, "0.5"], ["nebenPct", "Lohnnebenkosten (%)", 0, "1"], ["material", "Material pro Auto (€)", 1, "0.5"]];
   function vSettings(){
     var f = function(id, label, val, step, hint){ return '<div class="field"><label for="' + id + '">' + label + '</label><input id="' + id + '" class="cz-mono" type="number" min="0" step="' + step + '" inputmode="decimal" value="' + val + '">' + (hint ? '<div class="hint">' + hint + '</div>' : '') + '</div>'; };
     return '<div class="ov" data-act="closeSettings"><div class="sheet" data-stop-close>' +
@@ -1353,6 +1476,11 @@ function Team(){
       f("ccvSAPl", "Stufe rauf oder runter (€/Min)", (S.autoPlus/100).toFixed(2), "0.05") +
       f("ccvSAMn", "Mindestpreis (€/Min)", (S.autoMin/100).toFixed(2), "0.05") +
       f("ccvSAMx", "Höchstpreis (€/Min)", (S.autoMax/100).toFixed(2), "0.05") +
+      '<div class="h2" style="margin-top:18px;font-size:18px;">Extras</div><p class="small">Den Preis bestimmt die Automatik. Ausgeschaltete Extras sehen Kunden nicht.</p>' +
+      EXTRAS.map(function(x){ var aus = (S.exAus || {})[x.id], p = extraPreis(x.id, Object.assign({}, S, { exAus: {} }));
+        return '<div class="field"><label for="ccvSX' + x.id + '">' + x.label + ' (' + euroS(p) + ')</label><select id="ccvSX' + x.id + '" style="width:100%;height:54px;font-size:17px;border-radius:13px;padding:0 12px;"><option value="1"' + (aus ? '' : ' selected') + '>An</option><option value="0"' + (aus ? ' selected' : '') + '>Aus</option></select></div>'; }).join("") +
+      '<div class="h2" style="margin-top:18px;font-size:18px;">Deine Kosten</div><p class="small">Nur für dich sichtbar. Daraus rechnet die Kasse deinen Gewinn.</p>' +
+      KF.map(function(x){ return f("ccvK" + x[0], x[1], kosten ? (x[2] ? (kosten[x[0]] / 100).toFixed(2) : kosten[x[0]]) : "", x[3]); }).join("") +
       '<div class="h2" style="margin-top:18px;font-size:18px;">Treuebonus</div>' +
       '<div class="field"><label for="ccvSTreue">Bonus beim zweiten Besuch</label><select id="ccvSTreue" style="width:100%;height:54px;font-size:17px;border-radius:13px;padding:0 12px;"><option value="1"' + (S.treueAn !== false ? ' selected' : '') + '>An</option><option value="0"' + (S.treueAn === false ? ' selected' : '') + '>Aus</option></select><div class="hint">Wird erst beworben, wenn unten ein zweiter Termin im Zeitraum eingetragen ist.</div></div>' +
       f("ccvSTrC", "Rabatt (€)", (S.treueCents/100).toFixed(2), "0.5") +
@@ -1389,6 +1517,13 @@ function Team(){
     on("[data-resend]", "click", function(e, el){ var id = el.getAttribute("data-resend"), rr = resv.find(function(x){ return x.id === id; });
       if (rr && rr.paid && el.getAttribute("data-to") === "storniert"){ stornoFor = id; stornoErr = ""; return render(); }
       store.updateRes(id, { status: el.getAttribute("data-to"), closedAt: Date.now() }, { aus: true }); });
+    on("[data-exweg]", "click", function(e, el){
+      var j = jobs.find(function(x){ return x.id === el.getAttribute("data-exweg"); }), id = el.getAttribute("data-exid"); if (!j || j.status === "bezahlt") return;
+      if (!confirm(extraDef(id).label + " bei " + j.plate + " entfernen? Der Kunde zahlt es dann nicht.")) return;
+      var l = extrasFest(j).filter(function(x){ return x.id !== id; });
+      if (j.extras) l = j.extras.filter(function(x){ return x.id !== id; });
+      store.update(j.id, { extras: l, extraCents: exSumme(l) });
+    });
     on("[data-storno]", "click", function(e, el){ storno(el.getAttribute("data-storno")); });
     on("[data-reject]", "click", function(e, el){ store.update(el.getAttribute("data-reject"), { status: "storniert" }); });
     on("[data-stop]", "click", function(e, el){ store.update(el.getAttribute("data-stop"), { status: "gestoppt", stoppedAt: Date.now(), stoppedBy: "team" }); });
@@ -1417,6 +1552,9 @@ function Team(){
         plaetze: Math.max(1, Math.round(n("ccvSPl", S.plaetze))), pufferMin: Math.round(n("ccvSPuf", S.pufferMin)),
         oeffnet: $("#ccvSOpen").value || S.oeffnet, schliesst: $("#ccvSClose").value || S.schliesst,
         tage: $("#ccvSTage").value.trim(), resCents: Math.round(n("ccvSRes", S.resCents/100)*100), kulanzMin: Math.round(n("ccvSKul", S.kulanzMin)), resBis: $("#ccvSResBis").value || S.resBis };
+      s.exAuf = S.exAuf || {}; s.exAus = {}; EXTRAS.forEach(function(x){ if ($("#ccvSX" + x.id).value === "0") s.exAus[x.id] = true; });
+      var k = {}, voll = true; KF.forEach(function(x){ var v = parseFloat(String($("#ccvK" + x[0]).value).replace(",", ".")); if (isNaN(v) || v < 0) voll = false; k[x[0]] = x[2] ? Math.round(v * 100) : v; });
+      if (voll && k.samstage >= 1 && JSON.stringify(k) !== JSON.stringify(kosten)) store.kosten(k).then(function(n){ kosten = n; kostenErr = false; render(); }, function(){ err = "Deine Kosten konnten nicht gespeichert werden. Bitte nochmal versuchen."; render(); });
       settingsOpen = false; store.saveSettings(s).then(function(){ S = Object.assign({}, S, s); publish(true); });
     });
   }
@@ -1424,9 +1562,9 @@ function Team(){
     var today = dayKey();
     var paid = jobs.filter(function(j){ return j.status === "bezahlt" && dayKey(j.paidAt) === today; }).sort(function(a,b){ return a.paidAt - b.paidAt; });
     var num = function(c){ return ((c||0)/100).toFixed(2).replace(".", ","); };
-    var rows = [["Datum","Kennzeichen","Start","Stopp","Bezahlt","Minuten","Pflege €","Standgebühr €","Treuebonus €","davon Reservierung (vorab) €","kassiert €","Zahlart"]];
-    paid.forEach(function(j){ rows.push([today, j.plate, hhmm(j.startedAt), hhmm(j.stoppedAt), hhmm(j.paidAt), j.workMin, num(j.workCents), num(j.feeCents), num(j.bonusCents), num(j.depositCents), num(j.paidCents), ({ online: "Online (Mollie)", karte: "Karte am Zelt (Mollie Tap)", bar: "Bar" }[j.paidVia] || "Karte")]); });
-    resv.filter(function(r){ return r.status === "verfallen" && r.paid && r.day === today; }).forEach(function(r){ rows.push([today, r.plate, hhmm(r.from), "", "", "", "", "", "", num(r.resCents), "0,00", "Reservierung verfallen (" + (r.paidVia === "mollie" ? "Mollie" : "Stripe") + ")"]); });
+    var rows = [["Datum","Kennzeichen","Start","Stopp","Bezahlt","Minuten","Pflege €","Extras €","Standgebühr €","Treuebonus €","davon Reservierung (vorab) €","kassiert €","Zahlart"]];
+    paid.forEach(function(j){ rows.push([today, j.plate, hhmm(j.startedAt), hhmm(j.stoppedAt), hhmm(j.paidAt), j.workMin, num(j.workCents), num(extraSumme(j)), num(j.feeCents), num(j.bonusCents), num(j.depositCents), num(j.paidCents), ({ online: "Online (Mollie)", karte: "Karte am Zelt (Mollie Tap)", bar: "Bar" }[j.paidVia] || "Karte")]); });
+    resv.filter(function(r){ return r.status === "verfallen" && r.paid && r.day === today; }).forEach(function(r){ rows.push([today, r.plate, hhmm(r.from), "", "", "", "", "", "", "", num(r.resCents), "0,00", "Reservierung verfallen (" + (r.paidVia === "mollie" ? "Mollie" : "Stripe") + ")"]); });
     var txt = "﻿" + rows.map(function(r){ return r.map(function(c){ return '"' + String(c == null ? "" : c).replace(/"/g, '""') + '"'; }).join(";"); }).join("\n");
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/csv;charset=utf-8" }));
     a.download = "CCV-Shop-Clean-" + today + ".csv"; document.body.appendChild(a); a.click();

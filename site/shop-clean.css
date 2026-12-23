@@ -280,3 +280,13 @@
 #ccv-zelt .v3-tab{font-size:13px;font-weight:700;min-height:38px;padding:0 14px;border-radius:99px;color:var(--ink-soft);}
 #ccv-zelt .v3-tab[aria-pressed="true"]{background:var(--ink);color:#fff;}
 #ccv-zelt .v3-skip{position:absolute;right:10px;bottom:10px;background:#fffd;border:1px solid var(--line);border-radius:99px;padding:7px 13px;font-size:12.5px;font-weight:700;color:var(--ink-soft);z-index:2;}
+
+/* Extras mit Festpreis */
+#ccv-zelt .extra{align-items:center}
+#ccv-zelt .extra .t b,#ccv-zelt .extra .t small{display:block}
+#ccv-zelt .extra .t small{font-weight:500;font-size:13px;color:var(--ink-soft);margin-top:2px}
+#ccv-zelt .extra .ex-p{margin-left:auto;padding-left:10px;white-space:nowrap}
+#ccv-zelt .extra:disabled{opacity:.55}
+#ccv-zelt .ex-list{margin-top:8px}
+#ccv-zelt .ex-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+#ccv-zelt .ex-row .chip-btn{min-height:40px;flex:none}

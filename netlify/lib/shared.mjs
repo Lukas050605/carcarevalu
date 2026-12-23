@@ -80,6 +80,12 @@ export async function settings() {
   return r;
 }
 
+// Extras (z. B. Sitze): Die Kasse trägt extraCents ein. Vorher gilt der Preis, den der Kunde bei der Auswahl gesehen hat.
+export function extraSumme(j) {
+  if (typeof j.extraCents === 'number') return j.extraCents;
+  return (j.prefs || []).reduce((s, p) => { const m = /^x:[a-z]+:(\d{3,4})$/.exec(p); return s + (m ? +m[1] : 0); }, 0);
+}
+
 // Gleiche Rechnung wie in der App
 export function calc(j, s, now = Date.now()) {
   const r = { min: 0, work: 0, fee: 0, deposit: 0, total: 0 };
@@ -93,7 +99,8 @@ export function calc(j, s, now = Date.now()) {
   }
   r.deposit = j.depositCents || 0;
   r.bonus = Math.min(j.bonusCents || 0, r.work);   // Treuebonus, setzt nur die Kasse
-  r.total = Math.max(0, r.work + r.fee - r.deposit - r.bonus);
+  r.extra = extraSumme(j);
+  r.total = Math.max(0, r.work + r.extra + r.fee - r.deposit - r.bonus);
   return r;
 }
 

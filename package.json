@@ -2,5 +2,8 @@
   "name": "carcarevalu-functions",
   "private": true,
   "type": "module",
-  "description": "Serverfunktionen für CCV Shop & Clean (Mollie-Zahlung und Bestätigung per Webhook)"
+  "description": "Serverfunktionen für CCV Shop & Clean (Mollie-Zahlung und Bestätigung per Webhook)",
+  "dependencies": {
+    "@netlify/blobs": "^10.0.0"
+  }
 }
