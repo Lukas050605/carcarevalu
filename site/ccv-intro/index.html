@@ -14,14 +14,16 @@
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches &&
         !location.hash && performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') {
       document.documentElement.dataset.scene = 'intro';
+      document.documentElement.dataset.warten = '1';
       window.ccvFallback = setTimeout(function () {
         delete document.documentElement.dataset.scene;
+        delete document.documentElement.dataset.warten;
         document.getElementById('portal')?.removeAttribute('inert');
       }, 7500);
     }
   </script>
-  <link rel="stylesheet" href="style.css?v=2">
-  <script src="motion.js?v=2" defer></script>
+  <link rel="stylesheet" href="style.css?v=3">
+  <script src="motion.js?v=3" defer></script>
   <script src="kofferraum.js" defer></script>
 </head>
 <body>
@@ -70,10 +72,6 @@
           <img class="logo-valu" id="brandName" src="assets/valu-logo.png" width="560" height="364" alt="">
         </a>
         <div class="tools">
-          <button type="button" class="replay" aria-label="Intro abspielen" title="Intro abspielen" hidden>
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.55"/><path d="M10 8.6V15.4L15.5 12Z" stroke="currentColor" fill="currentColor" stroke-width="1.35" stroke-linejoin="round"/></svg>
-            <span>Intro abspielen</span>
-          </button>
           <a class="book" href="https://carcarevalu.de/innenreinigung">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3.5 10h17m-12 5.1 2.2 2.1 4.7-4.3"/></svg>
             Termin buchen

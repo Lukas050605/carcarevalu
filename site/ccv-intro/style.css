@@ -398,3 +398,6 @@ footer a:hover{color:var(--gold);text-decoration:underline;text-underline-offset
 /* Original-Logo VALU im Kopf */
 .logo-valu{display:block;width:auto;height:3.4rem}
 @media(max-width:600px){.logo-valu{height:2.7rem}}
+
+/* Animation wartet, bis Auto und Schrift geladen sind */
+:root[data-warten] *,:root[data-warten] *::before,:root[data-warten] *::after{animation-play-state:paused!important}

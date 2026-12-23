@@ -4,14 +4,13 @@
   const film = document.querySelector('#film');
   const menu = document.querySelector('#portal');
   const skip = document.querySelector('.skip');
-  const again = document.querySelector('.replay');
   const signature = document.querySelector('#signature');
   const brand = document.querySelector('#brandName');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const theme = document.querySelector('meta[name=theme-color]');
   const interactive = window.matchMedia('(hover: hover) and (pointer: fine)');
   const duration = parseFloat(getComputedStyle(page).getPropertyValue('--film')) || 4350;
-  let endIntro, endMove, endCards, flight, wasReplay = false;
+  let endIntro, endMove, endCards, flight;
 
   // Die Funken werden nur im Intro gezeigt. Für den Rest der Seite laufen keine Dauerschleifen.
   const dust = film.querySelector('.dust');
@@ -37,7 +36,7 @@
   }
 
   function finish() {
-    const restoreFocus = wasReplay || film.contains(document.activeElement);
+    const restoreFocus = film.contains(document.activeElement);
     clearTimeout(endIntro);
     clearTimeout(endMove);
     delete page.dataset.scene;
@@ -45,8 +44,7 @@
     flight?.cancel();
     flight = null;
     menu.removeAttribute('inert');
-    if (restoreFocus) (wasReplay ? again : menu.querySelector('h1')).focus({preventScroll: true});
-    wasReplay = false;
+    if (restoreFocus) menu.querySelector('h1').focus({preventScroll: true});
   }
 
   function showMenu(quick = false) {
@@ -71,20 +69,16 @@
     endCards = setTimeout(() => menu.classList.remove('arrive'), 1880);
   }
 
-  function play(manual) {
+  function play() {
     cancelTimers();
-    wasReplay = manual;
     menu.classList.remove('arrive');
     menu.setAttribute('inert', '');
     window.scrollTo({top:0,left:0,behavior:'instant'});
     page.dataset.scene = 'intro';
     theme.setAttribute('content','#000000');
-    if (manual) skip.focus({preventScroll:true});
     endIntro = setTimeout(() => showMenu(), duration);
   }
 
-  again.hidden = false;
-  again.addEventListener('click', () => play(true));
   skip.addEventListener('click', () => showMenu(true));
   document.addEventListener('keydown', e => {
     if (page.dataset.scene !== 'intro') return;
@@ -103,8 +97,18 @@
       finish();
     }
   });
-  if (page.dataset.scene === 'intro') play(false);
+  // Erst starten, wenn Auto und Schrift da sind (höchstens 1,5 s warten) – so läuft die Animation ohne Ruckeln durch
+  if (page.dataset.scene === 'intro') {
+    const auto = new Image();
+    auto.src = 'assets/coupe.webp';
+    const da = Promise.all([auto.decode().catch(() => {}), document.fonts ? document.fonts.ready : 0]);
+    Promise.race([da, new Promise(ok => setTimeout(ok, 1500))]).then(() => {
+      delete page.dataset.warten;
+      if (page.dataset.scene === 'intro') play();
+    });
+  }
   clearTimeout(window.ccvFallback);
+  try { if (window.parent !== window) window.parent.ccvIntroBereit?.(); } catch {}
 
   for (const tile of menu.querySelectorAll('.tile')) {
     let frame = 0;
