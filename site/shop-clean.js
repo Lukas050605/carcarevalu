@@ -26,7 +26,7 @@ var CFG = {
   firma: "CAR CARE VALU"
 };
 var PAY = { ready: false };   // Mollie-Zahlung eingerichtet? (wird beim Start abgefragt)
-var DEFAULTS = { rateCents: 129, minCents: 2500, autoAn: true, autoAb: 12, autoPlus: 10, autoMax: 159, autoUnter: 8, autoMin: 129, autoTag: "", autoInfo: "", graceMin: 15, blockMin: 15, blockCents: 500, plaetze: 1, pufferMin: 5, oeffnet: "10:00", schliesst: "21:00", tage: "2027-01-16", resCents: 500, kulanzMin: 15, resBis: "15:00" };
+var DEFAULTS = { rateCents: 129, minCents: 2500, autoAn: true, autoAb: 12, autoPlus: 10, autoMax: 159, autoUnter: 8, autoMin: 129, autoTag: "", autoInfo: "", treueAn: true, treueCents: 500, treueTage: 30, graceMin: 15, blockMin: 15, blockCents: 500, plaetze: 1, pufferMin: 5, oeffnet: "10:00", schliesst: "21:00", tage: "2027-01-16", resCents: 500, kulanzMin: 15, resBis: "15:00" };
 /* Preisstand: gespeicherte Minutenpreise aus der Kasse gelten nur, wenn sie nach der letzten Umstellung (1,29 €) gespeichert wurden */
 var PREIS_STAND = 3;
 /* Preis-Automatik: ab autoAb bezahlten Autos an einem Tag steigt der Minutenpreis um autoPlus Cent, höchstens bis autoMax.
@@ -49,6 +49,24 @@ function autoPreisNeu(cur, jobs, now){
     neu.autoInfo = k.split("-").reverse().join(".") + ": " + tage[k] + (tage[k] === 1 ? " Auto" : " Autos") + ", Preis von " + euro(alt) + " auf " + euro(neu.rateCents) + (neu.rateCents > alt ? " erhöht" : " gesenkt");
   });
   return geaendert ? neu : null;
+}
+/* Treuebonus: Kommt ein Kunde (Kennzeichen + letzte 4 Ziffern der Handynummer) innerhalb von treueTage an einem anderen Tag wieder,
+   gibt es treueCents Rabatt. War beim letzten Besuch schon ein Bonus dabei, zählt die Runde neu. Pro Kunde und Tag nur einmal. */
+function tageDazwischen(a, b){ return Math.round((new Date(b + "T12:00").getTime() - new Date(a + "T12:00").getTime()) / 86400000); }
+function treueBonus(j, alle, s){
+  if (s.treueAn === false || !(s.treueCents > 0) || !j.plateKey || !j.pin) return 0;
+  var tag = dayKey(j.createdAt), gleiche = alle.filter(function(x){ return x.id !== j.id && x.plateKey === j.plateKey && String(x.pin) === String(j.pin); });
+  if (gleiche.some(function(x){ return dayKey(x.createdAt) === tag && x.bonusCents && x.status !== "storniert"; })) return 0;
+  var vorher = gleiche.filter(function(x){ if (x.status !== "bezahlt" || !x.paidAt) return false; var n = tageDazwischen(dayKey(x.paidAt), tag); return n > 0 && n <= s.treueTage; }).map(function(x){ return dayKey(x.paidAt); }).sort();
+  if (!vorher.length) return 0;
+  var letzter = vorher[vorher.length - 1];
+  return gleiche.some(function(x){ return x.bonusCents && x.paidAt && dayKey(x.paidAt) === letzter; }) ? 0 : s.treueCents;
+}
+/* Bonus nur bewerben, wenn ein zweiter Termin im Zeitraum wirklich feststeht */
+function treueAktiv(s){
+  if (s.treueAn === false || !(s.treueCents > 0)) return false;
+  var t = (String(s.tage || "").match(/\d{4}-\d{2}-\d{2}/g) || []).sort(), heute = dayKey();
+  return t.some(function(x, i){ return i > 0 && x > heute && x !== t[i-1] && tageDazwischen(t[i-1], x) <= s.treueTage; });
 }
 function mitPreisen(d){ var s = Object.assign({}, DEFAULTS, d || {}); if (!d || d.preisStand !== PREIS_STAND) s.rateCents = DEFAULTS.rateCents; return s; }
 var ZONES = [
@@ -113,7 +131,8 @@ function calc(j, s, now){
     if (r.graceLeft < 0){ r.blocks = Math.ceil(-r.graceLeft / (s.blockMin * 60000)); r.fee = r.blocks * s.blockCents; }
   }
   r.deposit = j.depositCents || 0;
-  r.total = Math.max(0, r.work + r.fee - r.deposit);
+  r.bonus = Math.min(j.bonusCents || 0, r.work);
+  r.total = Math.max(0, r.work + r.fee - r.deposit - r.bonus);
   if (j.status === "bezahlt" && typeof j.paidCents === "number"){ r.total = j.paidCents; r.work = j.workCents; r.fee = j.feeCents; r.min = j.workMin; }
   return r;
 }
@@ -199,6 +218,7 @@ function DemoStore(){
     settings: function(cb){ return sub(function(d){ cb(mitPreisen(d.settings)); }); },
     saveSettings: function(s){ var d = read(); d.settings = s; write(d); return Promise.resolve(); },
     autoPreis: function(){ var d = read(), n = autoPreisNeu(mitPreisen(d.settings), Object.keys(d.jobs).map(function(k){ return d.jobs[k]; }), Date.now()); if (n){ d.settings = n; write(d); } return Promise.resolve(); },
+    letzte: function(){ var d = read(); return Promise.resolve(Object.keys(d.jobs).map(function(k){ return Object.assign({ id: k }, d.jobs[k]); })); },
     belegung: function(cb){ return sub(function(d){ cb(d.belegung || null); }); },
     createRes: function(r){ var d = read(), i = id(); d.res = d.res || {}; d.belegt = d.belegt || {}; d.res[i] = r; d.belegt[i] = { day: r.day, from: r.from, to: r.to, paid: false, createdAt: r.createdAt }; write(d); return Promise.resolve(i); },
     getRes: function(i, cb){ return sub(function(d){ var r = d.res && d.res[i]; cb(r ? Object.assign({ id: i }, r) : null); }); },
@@ -240,6 +260,7 @@ function FireStore(){
         return db.runTransaction(function(t){ return t.get(ref).then(function(s){ var n = autoPreisNeu(mitPreisen(s.exists ? s.data() : null), list, Date.now()); if (n) t.set(ref, n); }); });
       });
     },
+    letzte: function(tage){ return db.collection("auftraege").where("createdAt", ">", Date.now() - (tage + 2) * 86400000).get().then(function(qs){ return qs.docs.map(withId); }); },
     belegung: function(cb){ return db.doc("einstellungen/belegung").onSnapshot(function(s){ cb(s.exists ? s.data() : null); }, function(){ cb(null); }); },
     createRes: function(r){
       var ref = db.collection("reservierungen").doc(), b = db.batch();
@@ -450,7 +471,8 @@ function Kunde(){
     (CFG.premiere && Date.now() < new Date(CFG.premiere).getTime() ? '<div class="premiere">' + esc(CFG.premiereText) + '</div>' : '') +
     '<div class="price-row"><div class="price-box"><span>Bis ' + inklMin() + ' Min pauschal</span><b>' + euroS(S.minCents) + '</b></div>' +
     '<div class="price-box"><span>Danach je Minute</span><b>' + euro(S.rateCents) + '</b></div></div>' +
-    '<p class="price-ex">z. B. 30 Min = ' + euro(Math.max(S.minCents, 30 * S.rateCents)) + ' · 60 Min = ' + euro(Math.max(S.minCents, 60 * S.rateCents)) + '</p>' + (CFG.premiere && Date.now() < new Date(CFG.premiere).getTime() + 11 * 3600000 ? '<p class="start-preis"><b>Eröffnungspreis am 16. Januar: ' + euro(S.rateCents) + ' pro Minute.</b> Früh dran sein lohnt sich.</p>' : '') + '</div>' +
+    '<p class="price-ex">z. B. 30 Min = ' + euro(Math.max(S.minCents, 30 * S.rateCents)) + ' · 60 Min = ' + euro(Math.max(S.minCents, 60 * S.rateCents)) + '</p>' + (CFG.premiere && Date.now() < new Date(CFG.premiere).getTime() + 11 * 3600000 ? '<p class="start-preis"><b>Eröffnungspreis am 16. Januar: ' + euro(S.rateCents) + ' pro Minute.</b> Früh dran sein lohnt sich.</p>' : '') +
+    (treueAktiv(S) ? '<p class="start-preis"><b>Wiederkommen lohnt sich: ' + euroS(S.treueCents) + ' Treuebonus.</b> Komm innerhalb von ' + S.treueTage + ' Tagen an 2 Samstagen, dann sparst du ' + euroS(S.treueCents) + ' beim zweiten Besuch.</p>' : '') + '</div>' +
 
     '<div class="std" id="standards"><div class="std-t">Unsere Standards</div><p class="std-s">Bei jedem Auto dabei, ohne Aufpreis.</p><div class="std-g"><div class="std-c"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 40h32M14 32c-5-5 5-9 0-14s4-8 1-11M25 32c-5-5 5-9 0-14s4-8 1-11M36 32c-5-5 5-9 0-14s4-8 1-11"/></svg><div><b>Dampfreinigung</b><span>Heißer Dampf löst den Schmutz bis tief in die Fasern.</span></div></div><div class="std-c"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 5l16 6v12c0 10-7 17-16 20C15 40 8 33 8 23V11z"/><path d="M16 24l6 6 11-12"/></svg><div><b>Desinfektion</b><span>Das Desinfektionsmittel zieht in die Fasern ein, nicht nur über die Oberfläche.</span></div></div></div></div>' +
 
@@ -499,6 +521,7 @@ function Kunde(){
     '<details class="cz-legal"><summary>Leistung & Preis</summary><div>' +
       '<p>Wir pflegen den Innenraum deines Fahrzeugs nach Zeit. Wir arbeiten die von dir gewählten Bereiche in deiner Reihenfolge ab, soweit die Zeit reicht. Ein bestimmter Umfang oder ein bestimmtes Ergebnis ist nicht vereinbart. Die Übersicht „Was du bekommst“ zeigt nur, was bei einem normal genutzten Fahrzeug ungefähr möglich ist – wie viel wir tatsächlich schaffen, hängt vom Zustand deines Fahrzeugs ab.</p>' +
       '<p>Preis: ' + euro(S.rateCents) + ' pro Minute ab bestätigter Schlüsselübergabe bis zum Stopp. Jede angefangene Minute zählt voll. Mindestbetrag ' + euroS(S.minCents) + ' (deckt die ersten ' + inklMin() + ' Minuten ab). Der in der App angezeigte Schätzpreis ist unverbindlich.</p>' +
+      (treueAktiv(S) ? '<p>Treuebonus: Kommst du innerhalb von ' + S.treueTage + ' Tagen nach einem bezahlten Besuch an einem anderen Öffnungstag wieder, ziehen wir beim zweiten Besuch ' + euroS(S.treueCents) + ' vom Pflegepreis ab. Danach beginnt die Zählung neu. Nutze dafür dasselbe Kennzeichen und dieselbe Handynummer. Keine Barauszahlung.</p>' : '') +
       '<p>Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p></div></details>' +
     '<details class="cz-legal"><summary>Stopp, Abholung & Standgebühr</summary><div>' +
       '<p>Die Zeit läuft, bis du in der App auf Stopp drückst oder wir den Stopp setzen, wenn du am Fahrzeug bist. Nach dem Stopp werden keine Arbeiten mehr durchgeführt.</p>' +
@@ -512,7 +535,7 @@ function Kunde(){
     '<details class="cz-legal"><summary>Bezahlung</summary><div>' +
       '<p>Bezahlt wird nur bargeldlos: online in der App (z. B. Apple Pay, Google Pay, Karte) oder mit Karte am Zelt – Bargeld nehmen wir nicht an. Den Schlüssel bekommst du nach der Bezahlung zurück. Nach der Zahlung erhältst du einen digitalen Beleg.</p></div></details>' +
     '<details class="cz-legal"><summary>Datenschutz</summary><div>' +
-      '<p>Wir speichern Kennzeichen, Handynummer, deine Pflege-Wünsche sowie Start-, Stopp- und Zahlungszeit. Zweck: Abwicklung deines Auftrags und Rückfragen während des Einkaufs (Art. 6 Abs. 1 lit. b DSGVO).</p>' +
+      '<p>Wir speichern Kennzeichen, Handynummer, deine Pflege-Wünsche sowie Start-, Stopp- und Zahlungszeit. Zweck: Abwicklung deines Auftrags, Rückfragen während des Einkaufs und Prüfung des Treuebonus (Art. 6 Abs. 1 lit. b DSGVO).</p>' +
       '<p>Die Handynummer löschen wir spätestens 30 Tage nach dem Auftrag. Abrechnungsdaten bewahren wir so lange auf, wie es steuerrechtlich vorgeschrieben ist. Die Daten liegen bei Google Firebase auf Servern in der EU. Weitere Infos und deine Rechte: <a href="' + esc(CFG.datenschutzUrl) + '" target="_blank" rel="noopener">Datenschutzerklärung</a>.</p></div></details>' +
     '<p class="small" style="margin-top:10px;">Anbieter: ' + esc(CFG.firma) + ' · <a href="' + esc(CFG.impressumUrl) + '" target="_blank" rel="noopener">Impressum</a></p>';
   }
@@ -819,6 +842,7 @@ function Kunde(){
     var d = new Date(j.paidAt || Date.now()), nr = "SC-" + d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0") + "-" + String(j.id || st.jobId || "").slice(0, 6).toUpperCase();
     var rows = [["Datum", d.toLocaleDateString("de-DE") + ", " + hhmm(d.getTime()) + " Uhr"], ["Fahrzeug", j.plate || ""], ["Innenpflege Shop & Clean (" + c.min + " Min)", euro(c.work)]];
     if (c.fee) rows.push(["Standgebühr", euro(c.fee)]);
+    if (c.bonus) rows.push(["Treuebonus", "-" + euro(c.bonus)]);
     if (j.depositCents) rows.push(["Reservierung (vorab bezahlt)", "-" + euro(j.depositCents)]);
     rows.push(["Bezahlt", euro(c.total), 1], ["Zahlungsart", { online: "Online (Mollie)", karte: "Karte am Zelt", bar: "Bar" }[j.paidVia] || "Karte"]);
     return { nr: nr, rows: rows, ust: "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet." };
@@ -901,6 +925,7 @@ function Kunde(){
       return plate + '<div class="meter"><div class="ml"><span class="live-dot"></span>Wir pflegen dein Auto</div>' +
         '<div class="mt" id="ccvT">' + clock(Date.now() - j.startedAt) + '</div><div class="mp" id="ccvP">' + euro(c.total) + '</div>' +
         '<div class="ms min-note" id="ccvPN">' + minNote(j) + '</div>' +
+        (c.bonus ? '<div class="ms"><b>' + euroS(c.bonus) + ' Treuebonus schon abgezogen – schön, dass du wieder da bist!</b></div>' : '') +
         '<div class="ms">Start ' + hhmm(j.startedAt) + ' · geplant zurück ca. ' + hhmm(j.startedAt + j.estMin*60000) + '</div>' + prefs + (j.prefs && j.prefs.length > 1 ? '<div class="ms" style="margin-top:6px;font-size:12px;">Wir arbeiten in dieser Reihenfolge, so weit die Zeit reicht.</div>' : '') + '</div>' +
         (st.confirmStop ?
           '<div class="cz-card" style="margin-top:14px;"><b>Wirklich stoppen?</b><p class="small" style="margin-top:4px;">Ab dann wird nichts mehr gemacht und du hast ' + S.graceMin + ' Min Zeit zum Abholen und Bezahlen.</p>' +
@@ -916,6 +941,7 @@ function Kunde(){
         '<div class="cz-card" style="margin-top:12px;"><div class="rows">' +
           '<div class="row"><span>Pflege (' + c.min + ' Min)</span><span class="cz-mono">' + euro(c.work) + '</span></div>' +
           '<div class="row"><span>Standgebühr</span><span class="cz-mono" id="ccvFee">' + euro(c.fee) + '</span></div>' +
+          (c.bonus ? '<div class="row"><span>Treuebonus</span><span class="cz-mono">−' + euro(c.bonus) + '</span></div>' : '') +
           (c.deposit ? '<div class="row"><span>Reservierung (bereits bezahlt)</span><span class="cz-mono">−' + euro(c.deposit) + '</span></div>' : '') +
           '<div class="row total"><span>Zu zahlen</span><span class="cz-mono" id="ccvTot">' + euro(c.total) + '</span></div></div></div>' +
         (PAY.ready && c.total > 0
@@ -927,6 +953,7 @@ function Kunde(){
     }
     return plate + '<div class="meter"><div class="ml">Danke!</div><div class="mt" style="font-size:34px;">Bezahlt</div><div class="mp">' + euro(c.total) + '</div><div class="ms">Gute Fahrt – bis zum nächsten Einkauf!</div></div>' +
       belegHtml(j, c) +
+      (!c.bonus && treueAktiv(S) ? '<div class="start-preis" style="margin-top:12px;"><b>Bis bald? ' + euroS(S.treueCents) + ' Treuebonus!</b> Komm innerhalb von ' + S.treueTage + ' Tagen an einem anderen Samstag wieder, dann ziehen wir ' + euroS(S.treueCents) + ' ab. Gleiches Kennzeichen, gleiche Handynummer.</div>' : '') +
       '<button class="cz-btn cz-btn-primary" data-act="leave" type="button">Neue Pflege starten</button>' +
       '<p class="small center" style="margin-top:8px;">Du kannst direkt den nächsten Termin machen – auch für ein anderes Auto.</p>';
   }
@@ -1087,13 +1114,27 @@ function Team(){
     if (u && !user){ err = "Dieses Konto hat keinen Zugriff."; store.logout(); }
     if (unsub){ unsub(); unsub = null; }
     if (user){
-      unsub = store.all(function(list){ jobs = list; publish(false); autoStart(); render(); }, function(e){ err = "Fehler: " + e.message; render(); });
+      unsub = store.all(function(list){ jobs = list; publish(false); autoStart(); treuePruefen(); render(); }, function(e){ err = "Fehler: " + e.message; render(); });
       store.resList(function(list){ resv = list; publish(false); render(); });
-      store.cleanup(); autoPreis();
+      store.cleanup(); autoPreis(); ladeLetzte();
     }
     render();
   });
 
+  var letzte = null, treueLaeuft = {};
+  function ladeLetzte(){ if (user) store.letzte(S.treueTage || 30).then(function(l){ letzte = l; treuePruefen(); }).catch(function(){}); }
+  setInterval(ladeLetzte, 30 * 60000);
+  function treuePruefen(){
+    if (!user || !letzte) return;
+    var da = {}; jobs.forEach(function(x){ da[x.id] = 1; });
+    var alle = jobs.concat(letzte.filter(function(x){ return !da[x.id]; }));
+    jobs.forEach(function(j){
+      if (["angemeldet","laeuft","gestoppt"].indexOf(j.status) < 0 || j.bonusCents || treueLaeuft[j.id]) return;
+      var b = treueBonus(j, alle, S); if (!b) return;
+      treueLaeuft[j.id] = 1; j.bonusCents = b;
+      store.update(j.id, { bonusCents: b }).catch(function(){ delete treueLaeuft[j.id]; j.bonusCents = 0; });
+    });
+  }
   function autoPreis(){ if (user) store.autoPreis().catch(function(){}); }
   setInterval(autoPreis, 5 * 60000);
   function vAuto(){
@@ -1138,6 +1179,7 @@ function Team(){
   function prefsTags(j){
     var t = (j.prefs || []).map(function(p,i){ return '<span class="tag">' + (i+1) + '. ' + esc(zoneLabel(p)) + '</span>'; }).join("");
     if (!t) t = '<span class="tag n">keine Vorgabe</span>';
+    if (j.bonusCents) t = '<span class="tag" style="background:#dff0e3;color:#1f5a33">Stammkunde: −' + euroS(j.bonusCents) + '</span>' + t;
     if (j.note) t += '<span class="tag n">„' + esc(j.note) + '“</span>';
     return '<div class="tags">' + t + '</div>';
   }
@@ -1186,7 +1228,7 @@ function Team(){
   function cardStopped(j){
     var c = calc(j, S), over = c.graceLeft < 0;
     return '<div class="job' + (over ? " over-b" : " warn-b") + '"><div class="job-h"><div class="pl">' + esc(j.plate) + '</div><div class="fig"><span data-g="' + j.id + '">' + (over ? "+" + clock(-c.graceLeft) + " drüber" : clock(c.graceLeft) + " frei") + '</span><b data-tot="' + j.id + '">' + euro(c.total) + '</b></div></div>' +
-      '<div class="meta">Pflege ' + c.min + ' Min = ' + euro(c.work) + ' · Standgebühr <span data-fee="' + j.id + '">' + euro(c.fee) + '</span>' + (c.deposit ? ' · Reservierung −' + euro(c.deposit) : '') + ' · Code ' + esc(j.pin) + ' · ' + tel(j) + '</div>' +
+      '<div class="meta">Pflege ' + c.min + ' Min = ' + euro(c.work) + ' · Standgebühr <span data-fee="' + j.id + '">' + euro(c.fee) + '</span>' + (c.bonus ? ' · Treuebonus −' + euro(c.bonus) : '') + (c.deposit ? ' · Reservierung −' + euro(c.deposit) : '') + ' · Code ' + esc(j.pin) + ' · ' + tel(j) + '</div>' +
       '<p class="small" style="margin-top:6px;">Nicht mehr am Auto arbeiten. Schlüssel nur gegen Code ' + esc(j.pin) + '.</p>' +
       '<p class="small" style="margin-top:6px;">Der Kunde kann in seiner App online bezahlen – dann springt der Auftrag von selbst auf „bezahlt“.</p>' +
       '<button class="cz-btn cz-btn-primary" data-pay="' + j.id + '" data-via="karte" type="button">Vor Ort mit Karte bezahlt (Mollie Tap)</button></div>';
@@ -1247,6 +1289,10 @@ function Team(){
       f("ccvSAPl", "Stufe rauf oder runter (€/Min)", (S.autoPlus/100).toFixed(2), "0.05") +
       f("ccvSAMn", "Mindestpreis (€/Min)", (S.autoMin/100).toFixed(2), "0.05") +
       f("ccvSAMx", "Höchstpreis (€/Min)", (S.autoMax/100).toFixed(2), "0.05") +
+      '<div class="h2" style="margin-top:18px;font-size:18px;">Treuebonus</div>' +
+      '<div class="field"><label for="ccvSTreue">Bonus beim zweiten Besuch</label><select id="ccvSTreue" style="width:100%;height:54px;font-size:17px;border-radius:13px;padding:0 12px;"><option value="1"' + (S.treueAn !== false ? ' selected' : '') + '>An</option><option value="0"' + (S.treueAn === false ? ' selected' : '') + '>Aus</option></select><div class="hint">Wird erst beworben, wenn unten ein zweiter Termin im Zeitraum eingetragen ist.</div></div>' +
+      f("ccvSTrC", "Rabatt (€)", (S.treueCents/100).toFixed(2), "0.5") +
+      f("ccvSTrT", "Zeitraum (Tage)", S.treueTage, "1") +
       '<div class="h2" style="margin-top:18px;font-size:18px;">Belegung</div>' +
       f("ccvSPl", "Plätze gleichzeitig (Autos in Pflege)", S.plaetze, "1", "1 = du allein. Mit Helfer z. B. 2.") +
       f("ccvSPuf", "Puffer zwischen zwei Autos (Min)", S.pufferMin, "1") +
@@ -1295,6 +1341,7 @@ function Team(){
       var n = function(id, fb){ var v = parseFloat(String($("#" + id).value).replace(",", ".")); return isNaN(v) || v < 0 ? fb : v; };
       var s = { preisStand: PREIS_STAND, autoAn: $("#ccvSAuto").value === "1", autoAb: Math.max(1, Math.round(n("ccvSAAb", S.autoAb))), autoPlus: Math.round(n("ccvSAPl", S.autoPlus/100)*100),
         autoMax: Math.round(n("ccvSAMx", S.autoMax/100)*100), autoUnter: Math.round(n("ccvSAUn", S.autoUnter)), autoMin: Math.round(n("ccvSAMn", S.autoMin/100)*100), autoTag: S.autoTag || "", autoInfo: S.autoInfo || "",
+        treueAn: $("#ccvSTreue").value === "1", treueCents: Math.round(n("ccvSTrC", S.treueCents/100)*100), treueTage: Math.max(1, Math.round(n("ccvSTrT", S.treueTage))),
         rateCents: Math.round(n("ccvSRate", S.rateCents/100)*100), minCents: Math.round(n("ccvSMin", S.minCents/100)*100),
         graceMin: Math.round(n("ccvSGrace", S.graceMin)), blockMin: Math.max(1, Math.round(n("ccvSBlock", S.blockMin))), blockCents: Math.round(n("ccvSBlockC", S.blockCents/100)*100),
         plaetze: Math.max(1, Math.round(n("ccvSPl", S.plaetze))), pufferMin: Math.round(n("ccvSPuf", S.pufferMin)),
@@ -1307,9 +1354,9 @@ function Team(){
     var today = dayKey();
     var paid = jobs.filter(function(j){ return j.status === "bezahlt" && dayKey(j.paidAt) === today; }).sort(function(a,b){ return a.paidAt - b.paidAt; });
     var num = function(c){ return ((c||0)/100).toFixed(2).replace(".", ","); };
-    var rows = [["Datum","Kennzeichen","Start","Stopp","Bezahlt","Minuten","Pflege €","Standgebühr €","davon Reservierung (vorab) €","kassiert €","Zahlart"]];
-    paid.forEach(function(j){ rows.push([today, j.plate, hhmm(j.startedAt), hhmm(j.stoppedAt), hhmm(j.paidAt), j.workMin, num(j.workCents), num(j.feeCents), num(j.depositCents), num(j.paidCents), ({ online: "Online (Mollie)", karte: "Karte am Zelt (Mollie Tap)", bar: "Bar" }[j.paidVia] || "Karte")]); });
-    resv.filter(function(r){ return r.status === "verfallen" && r.paid && r.day === today; }).forEach(function(r){ rows.push([today, r.plate, hhmm(r.from), "", "", "", "", "", num(r.resCents), "0,00", "Reservierung verfallen (" + (r.paidVia === "mollie" ? "Mollie" : "Stripe") + ")"]); });
+    var rows = [["Datum","Kennzeichen","Start","Stopp","Bezahlt","Minuten","Pflege €","Standgebühr €","Treuebonus €","davon Reservierung (vorab) €","kassiert €","Zahlart"]];
+    paid.forEach(function(j){ rows.push([today, j.plate, hhmm(j.startedAt), hhmm(j.stoppedAt), hhmm(j.paidAt), j.workMin, num(j.workCents), num(j.feeCents), num(j.bonusCents), num(j.depositCents), num(j.paidCents), ({ online: "Online (Mollie)", karte: "Karte am Zelt (Mollie Tap)", bar: "Bar" }[j.paidVia] || "Karte")]); });
+    resv.filter(function(r){ return r.status === "verfallen" && r.paid && r.day === today; }).forEach(function(r){ rows.push([today, r.plate, hhmm(r.from), "", "", "", "", "", "", num(r.resCents), "0,00", "Reservierung verfallen (" + (r.paidVia === "mollie" ? "Mollie" : "Stripe") + ")"]); });
     var txt = "﻿" + rows.map(function(r){ return r.map(function(c){ return '"' + String(c == null ? "" : c).replace(/"/g, '""') + '"'; }).join(";"); }).join("\n");
     var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/csv;charset=utf-8" }));
     a.download = "CCV-Shop-Clean-" + today + ".csv"; document.body.appendChild(a); a.click();

@@ -37,7 +37,8 @@ export function calc(j, s, now = Date.now()) {
     if (graceLeft < 0) r.fee = Math.ceil(-graceLeft / (s.blockMin * 60000)) * s.blockCents;
   }
   r.deposit = j.depositCents || 0;
-  r.total = Math.max(0, r.work + r.fee - r.deposit);
+  r.bonus = Math.min(j.bonusCents || 0, r.work);   // Treuebonus, setzt nur die Kasse
+  r.total = Math.max(0, r.work + r.fee - r.deposit - r.bonus);
   return r;
 }
 
