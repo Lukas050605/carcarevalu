@@ -424,10 +424,12 @@ function Kunde(){
     '<div class="price-box"><span>Danach je Minute</span><b>' + euro(S.rateCents) + '</b></div></div>' +
     '<p class="price-ex">z. B. 30 Min = ' + euro(Math.max(S.minCents, 30 * S.rateCents)) + ' · 60 Min = ' + euro(Math.max(S.minCents, 60 * S.rateCents)) + '</p></div>' +
 
+    '<div class="std" id="standards"><div class="std-t">Unsere Standards</div><p class="std-s">Bei jedem Auto dabei, ohne Aufpreis.</p><div class="std-g"><div class="std-c"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 40h32M14 32c-5-5 5-9 0-14s4-8 1-11M25 32c-5-5 5-9 0-14s4-8 1-11M36 32c-5-5 5-9 0-14s4-8 1-11"/></svg><div><b>Dampfreinigung</b><span>Heißer Dampf löst den Schmutz bis tief in die Fasern.</span></div></div><div class="std-c"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 5l16 6v12c0 10-7 17-16 20C15 40 8 33 8 23V11z"/><path d="M16 24l6 6 11-12"/></svg><div><b>Desinfektion</b><span>Das Desinfektionsmittel zieht in die Fasern ein, nicht nur über die Oberfläche.</span></div></div></div></div>' +
+
     '<div class="sc-grid"><div class="sc-col">' +
     '<div class="label">Was du bekommst</div>' +
     '<div class="cz-card cz-get">' +
-      '<p class="get-lead"><b>Du kaufst Zeit, keine feste Leistung:</b> Je länger du einkaufst, desto mehr schaffen wir – und desto besser wird das Ergebnis.</p>' +
+      '<p class="get-lead"><b>Dampf und Desinfektion sind immer dabei.</b> Wie viel wir darüber hinaus schaffen, hängt von deiner Zeit ab: Je länger du einkaufst, desto mehr schaffen wir – und desto besser wird das Ergebnis.</p>' +
       '<div class="tiers">' + TIERS.map(function(t, i){ var bis = TIERS[i+1] ? TIERS[i+1].ab : null;
         return '<div class="tier"><span class="tier-min cz-mono">' + (bis ? (t.ab || 15) + '–' + (bis - 1) : 'ab ' + t.ab) + ' Min</span><div><b>' + t.name + '</b><span>' + t.txt + '</span></div></div>'; }).join("") + '</div>' +
       '<p class="get-note"><b>Jedes Auto ist anders.</b> Die Angaben gelten für ein normal genutztes Auto. Ist dein Auto stark verschmutzt (Tierhaare, Sand, Flecken, viele Krümel), schaffen wir in der gleichen Zeit weniger. Deshalb fangen wir mit dem an, was dir am wichtigsten ist.</p>' +
