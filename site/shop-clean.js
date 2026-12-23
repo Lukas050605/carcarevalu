@@ -21,7 +21,6 @@ var CFG = {
   standort: "Nidder Forum Nidderau",
   premiere: "2027-01-16T10:00:00+01:00",       // vor diesem Datum zeigt die App den Starttermin an
   premiereText: "Premiere: Sa, 16. Januar 2027 · 10–21 Uhr",
-  stripeLink: "https://book.stripe.com/dRm6oJa73fIh1TGdzmbjW00",  // 5-€-Reservierung
   imgBase: "images/",                          // Ordner mit deinen Website-Fotos
   firma: "CAR CARE VALU"
 };
@@ -458,7 +457,7 @@ function Kunde(){
     return fetch("/.netlify/functions/pay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
       .then(function(r){ return r.json(); })
       .then(function(d){ if (d && d.url){ location.href = d.url; return; } throw new Error(d && d.error || "fehler"); })
-      .catch(function(e){ st.busy = false; st.err = e.message === "already_paid" ? "Das ist schon bezahlt." : "Die Bezahlseite konnte nicht geöffnet werden. Bitte nochmal versuchen oder am Zelt mit Karte zahlen."; render(); });
+      .catch(function(e){ st.busy = false; st.err = e.message === "already_paid" ? "Das ist schon bezahlt." : "Die Bezahlseite konnte nicht geöffnet werden. Bitte nochmal versuchen" + (body.type === "job" ? " oder am Zelt mit Karte zahlen." : "."); render(); });
   }
   store.settings(function(s){ S = s; if (["welcome","zeit"].indexOf(st.step) >= 0 || st.step === "status") render(); });
   store.belegung(function(b){ B = b; if (["welcome","zeit","res","belegt"].indexOf(st.step) >= 0 || (st.step === "status" && st.job && st.job.status === "angemeldet")){ st._keepScroll = true; render(); } });
@@ -475,7 +474,7 @@ function Kunde(){
     return { busy: bf > now + 2 * 60000, start: bf, end: bf + st.est * 60000, wait: Math.round((bf - now) / 60000), close: close };
   }
   function vBelegt(){
-    var b = busyInfo(), canRes = openDays().length && CFG.stripeLink;
+    var b = busyInfo(), canRes = openDays().length && PAY.ready;
     if (!b.busy) return '<h2 class="h2">Gute Nachricht – der Platz ist frei geworden!</h2><button class="cz-btn cz-btn-primary" data-act="queueOk" type="button">Weiter</button>';
     return '<h2 class="h2">Gerade ist ein Auto vor dir dran</h2>' +
       '<p class="cz-lead">Es passt immer nur ein Auto ins Zelt. Bevor du deine Daten eingibst: So sieht es gerade aus.</p>' +
@@ -565,7 +564,7 @@ function Kunde(){
 
     belegungCard(false) +
     (st.res && st.res.status !== "storniert" ? '<button class="cz-btn cz-btn-secondary" data-act="showRes" type="button">Deine Reservierung: ' + dayLabel(st.res.day) + ', ' + hhmm(st.res.from) + ' Uhr ansehen</button>'
-      : (openDays().length && CFG.stripeLink ? '<button class="cz-btn cz-btn-secondary" data-act="toRes" type="button">📅 Platz vorab reservieren · ' + euroS(S.resCents) + '</button><p class="small center" style="margin-top:6px;">Wird mit dem Pflegepreis verrechnet.</p>' : '')) +
+      : (openDays().length && PAY.ready ? '<button class="cz-btn cz-btn-secondary" data-act="toRes" type="button">📅 Platz vorab reservieren · ' + euroS(S.resCents) + '</button><p class="small center" style="margin-top:6px;">Wird mit dem Pflegepreis verrechnet.</p>' : '')) +
     '<div class="label">So funktioniert’s</div>' +
     '<div class="cz-card"><div class="cz-steps">' +
       '<div class="step"><div><b>Einkaufszeit schätzen</b><span>Du siehst sofort, was es ungefähr kostet.</span></div></div>' +
@@ -629,7 +628,7 @@ function Kunde(){
       '<div class="est"><div><div class="small">ca. Preis</div><div class="small">zurück ca. <b id="ccvBack" style="font-size:14px;color:var(--ink)">' + hhmm(back) + ' Uhr</b></div></div><b id="ccvEstPrice">' + euro(est) + '</b></div>' +
       '<div class="cz-card tier-now" id="ccvTier">' + tierHtml(st.est) + '</div>' +
       '<div id="ccvBel">' + belegungCard(true) + '</div>' +
-      (openDays().length && CFG.stripeLink ? '<button class="cz-btn-link" data-act="toRes" type="button">Lieber einen festen Platz reservieren (' + euroS(S.resCents) + ')</button>' : '') +
+      (openDays().length && PAY.ready ? '<button class="cz-btn-link" data-act="toRes" type="button">Lieber einen festen Platz reservieren (' + euroS(S.resCents) + ')</button>' : '') +
       '<button class="cz-btn cz-btn-primary" data-act="next" type="button">Weiter</button>';
   }
 
@@ -875,7 +874,7 @@ function Kunde(){
       '<button class="check" data-act="rAcc2" type="button" aria-pressed="' + st.rAcc2 + '"><span class="box">' + (st.rAcc2 ? "✓" : "") + '</span><span class="t">Ich verlange ausdrücklich, dass ihr den Platz für mich reserviert und die Leistung zum gewählten Termin erbringt – auch vor Ablauf der <a href="widerruf.html" target="_blank" rel="noopener">Widerrufsfrist</a>.</span></button>' +
       (st.err ? '<div class="err">' + esc(st.err) + '</div>' : '') +
       '<button class="cz-btn cz-btn-primary" data-act="payRes" type="button"' + (ok && !st.busy ? '' : ' disabled') + '>' + (st.busy ? 'Einen Moment …' : 'Weiter zur Bezahlung · ' + euroS(S.resCents)) + '</button>' +
-      '<p class="small center" style="margin-top:8px;">Bezahlt wird sicher über Stripe. Dort gibst du noch einmal dein Kennzeichen ein.</p>' +
+      '<p class="small center" style="margin-top:8px;">Bezahlt wird sicher über Mollie, zum Beispiel mit Karte oder Apple Pay.</p>' +
       '<button class="cz-btn-link" data-act="home" type="button">Zurück zum Start</button>';
   }
 
@@ -1079,8 +1078,7 @@ function Kunde(){
       resCents: S.resCents, paid: false, status: "offen", createdAt: now, consentAt: now };
     store.createRes(r).then(function(id){
       lsSet(MYRES, { id: id, until: st.rTime + 24 * 3600000 });
-      if (PAY.ready) return payOnline({ type: "res", id: id });
-      location.href = CFG.stripeLink + (CFG.stripeLink.indexOf("?") < 0 ? "?" : "&") + "client_reference_id=" + encodeURIComponent(id);
+      return payOnline({ type: "res", id: id });
     }).catch(function(){ st.busy = false; st.err = "Reservierung konnte nicht angelegt werden. Bitte nochmal versuchen."; render(); });
   }
 
@@ -1273,7 +1271,7 @@ function Team(){
     return '<div class="job' + (over ? " over-b" : (r.paid ? "" : " warn-b")) + '"><div class="job-h"><div class="pl">' + esc(r.plate) + '</div><div class="fig"><span>' + (r.day === dayKey(now) ? "heute" : dayLabel(r.day)) + '</span><b style="color:var(--ink)">' + hhmm(r.from) + '</b></div></div>' +
       '<div class="meta">' + esc(r.name || "") + ' · ' + tel(r) + ' · ca. ' + (r.estMin || 30) + ' Min · ' + (r.paid ? '<b style="color:#2f7a45">' + euro(r.resCents || S.resCents) + ' bezahlt</b>' : '<b style="color:var(--money)">Zahlung offen' + (stale ? ' (vermutlich abgebrochen)' : '') + '</b>') +
       (over ? ' · <b style="color:var(--danger)">nicht erschienen</b>' : '') + '</div>' +
-      '<div class="cz-btn-row">' + (r.paid ? '' : '<button class="cz-btn cz-btn-primary" data-respaid="' + r.id + '" type="button">In Stripe bezahlt ✓</button>') +
+      '<div class="cz-btn-row">' + (r.paid ? '' : '<button class="cz-btn cz-btn-primary" data-respaid="' + r.id + '" type="button">Als bezahlt markieren ✓</button>') +
       '<button class="cz-btn cz-btn-secondary" data-resend="' + r.id + '" data-to="' + (over ? "verfallen" : "storniert") + '" type="button">' + (over ? "Verfallen" : (r.paid ? "Storniert (erstatten)" : "Löschen")) + '</button></div></div>';
   }
   function dayLabel(day){ var p = day.split("-"), d = new Date(+p[0], +p[1] - 1, +p[2]); return d.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" }); }
@@ -1333,7 +1331,7 @@ function Team(){
       f("ccvSPuf", "Puffer zwischen zwei Autos (Min)", S.pufferMin, "1") +
       '<div class="h2" style="margin-top:18px;font-size:18px;">Reservierung</div>' +
       '<div class="field"><label for="ccvSTage">Reservierbare Tage (JJJJ-MM-TT, mit Komma)</label><input id="ccvSTage" type="text" value="' + esc(S.tage) + '"><div class="hint">z. B. 2027-01-16, 2027-01-23</div></div>' +
-      f("ccvSRes", "Reservierungsgebühr (€)", (S.resCents/100).toFixed(2), "0.5", "Muss zum Betrag im Stripe-Link passen.") +
+      f("ccvSRes", "Reservierungsgebühr (€)", (S.resCents/100).toFixed(2), "0.5", "Diesen Betrag zahlt der Kunde online über Mollie.") +
       f("ccvSKul", "Kulanz bei Verspätung (Min)", S.kulanzMin, "1") +
       '<div class="field"><label for="ccvSResBis">Reservierbar bis (letzte Uhrzeit)</label><input id="ccvSResBis" type="time" value="' + esc(S.resBis || "15:00") + '"><div class="hint">Danach nur noch spontan ohne Reservierung.</div></div>' +
       '<div class="field"><label for="ccvSOpen">Öffnungszeit heute</label><div class="cz-btn-row"><input id="ccvSOpen" type="time" value="' + esc(S.oeffnet) + '"><input id="ccvSClose" type="time" value="' + esc(S.schliesst) + '"></div></div>' +
