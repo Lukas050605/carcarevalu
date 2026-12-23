@@ -13,7 +13,7 @@ async function token() {
   if (tok && Date.now() < tokBis) return tok;
   const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + FB.key, { method: 'POST',
     headers: { 'content-type': 'application/json', referer: 'https://carcarevalu.de/' },
-    body: JSON.stringify({ email: FB.email, password: process.env.FIREBASE_SERVER_PASSWORD, returnSecureToken: true }) });
+    body: JSON.stringify({ email: FB.email, password: String(process.env.FIREBASE_SERVER_PASSWORD).trim(), returnSecureToken: true }) });
   const d = await r.json().catch(() => ({}));
   if (!r.ok || !d.idToken) throw new Error('login ' + r.status + ' ' + ((d.error && d.error.message) || ''));
   tok = d.idToken; tokBis = Date.now() + 50 * 60000;
