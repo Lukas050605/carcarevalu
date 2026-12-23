@@ -1,12 +1,12 @@
 // Erstellt eine Mollie-Bezahlseite (Apple Pay, Google Pay, Karte, PayPal … je nach Freischaltung bei Mollie)
 //  • type "job": Zahlung am Ende für einen gestoppten Auftrag – Betrag wird hier auf dem Server berechnet
 //  • type "res": 5-€-Reservierung
-import { ready, db, settings, calc, json, mollie, euroValue } from '../lib/shared.mjs';
+import { pruefen, db, settings, calc, json, mollie, euroValue } from '../lib/shared.mjs';
 
 export default async (req) => {
-  if (req.method === 'GET') return json({ ready: ready() });           // App fragt: ist die Mollie-Zahlung eingerichtet?
+  if (req.method === 'GET') { const grund = await pruefen(); return json(grund ? { ready: false, grund } : { ready: true }); }   // App fragt: geht die Online-Zahlung?
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
-  if (!ready()) return json({ error: 'not_configured' }, 503);
+  if (await pruefen()) return json({ error: 'not_configured' }, 503);
 
   let b; try { b = await req.json(); } catch { return json({ error: 'bad_request' }, 400); }
   const id = String(b.id || '');
@@ -19,7 +19,7 @@ export default async (req) => {
     if (!snap.exists) return json({ error: 'not_found' }, 404);
     const r = snap.data();
     if (r.paid) return json({ error: 'already_paid' }, 409);
-    const cents = r.resCents || s.resCents || 500;
+    const cents = s.resCents || 500;
     const p = await mollie('/payments', { method: 'POST', body: JSON.stringify({
       amount: { currency: 'EUR', value: euroValue(cents) },
       description: 'CCV Shop & Clean Reservierung ' + r.plate,

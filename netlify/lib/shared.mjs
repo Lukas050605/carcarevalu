@@ -1,20 +1,65 @@
-// Gemeinsame Helfer: Firebase-Zugang (Admin) und Preisberechnung – identisch zur App (shop-clean.js → calc)
-import admin from 'firebase-admin';
+// Gemeinsame Helfer: Datenbank-Zugang und Preisberechnung – identisch zur App (shop-clean.js → calc)
+// Der Server meldet sich mit einem eigenen Login an (kein Dienstkonto-Schlüssel nötig). Was dieses Login darf,
+// steht in firebase/firestore.rules → isServer(): nur Zahlungen eintragen, sonst nichts.
 
 const PREIS_STAND = 3;   // muss zu site/shop-clean.js passen
 export const DEFAULTS = { rateCents: 129, minCents: 2500, graceMin: 15, blockMin: 15, blockCents: 500 };
 
-export function ready() {
-  return !!(process.env.MOLLIE_API_KEY && process.env.FIREBASE_SERVICE_ACCOUNT);
+const FB = { key: 'AIzaSyArSy0MtL8ey933nfoqCOIwIeVgpA4vBWg', project: 'ccv-shop-clean', email: 'zahlung@carcarevalu.de' };   // öffentliche Web-Kennung, kein Geheimnis
+const DOCS = 'https://firestore.googleapis.com/v1/projects/' + FB.project + '/databases/(default)/documents/';
+
+let tok = null, tokBis = 0;
+async function token() {
+  if (tok && Date.now() < tokBis) return tok;
+  const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + FB.key, { method: 'POST',
+    headers: { 'content-type': 'application/json', referer: 'https://carcarevalu.de/' },
+    body: JSON.stringify({ email: FB.email, password: process.env.FIREBASE_SERVER_PASSWORD, returnSecureToken: true }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.idToken) throw new Error('login ' + r.status + ' ' + ((d.error && d.error.message) || ''));
+  tok = d.idToken; tokBis = Date.now() + 50 * 60000;
+  return tok;
 }
 
-let app;
+const dec = v => 'integerValue' in v ? Number(v.integerValue) : 'doubleValue' in v ? v.doubleValue : 'stringValue' in v ? v.stringValue
+  : 'booleanValue' in v ? v.booleanValue : 'timestampValue' in v ? v.timestampValue
+  : 'arrayValue' in v ? (v.arrayValue.values || []).map(dec) : 'mapValue' in v ? decAll(v.mapValue.fields) : null;
+const decAll = f => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, dec(v)]));
+const enc = v => v == null ? { nullValue: null } : typeof v === 'boolean' ? { booleanValue: v }
+  : typeof v === 'number' ? (Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v }) : { stringValue: String(v) };
+
+async function rest(path, init = {}) {
+  return fetch(DOCS + path, { ...init, headers: { authorization: 'Bearer ' + await token(), 'content-type': 'application/json' } });
+}
 export function db() {
-  if (!app) {
-    const cred = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
-    app = admin.apps.length ? admin.app() : admin.initializeApp({ credential: admin.credential.cert(cred) });
-  }
-  return admin.firestore();
+  return { doc: path => ({
+    async get() {
+      const r = await rest(path);
+      if (r.status === 404) return { exists: false, data: () => undefined };
+      if (!r.ok) throw new Error('firestore get ' + r.status);
+      const d = decAll((await r.json()).fields);
+      return { exists: true, data: () => d };
+    },
+    async update(patch) {   // ändert nur die genannten Felder eines vorhandenen Eintrags
+      const mask = Object.keys(patch).map(k => 'updateMask.fieldPaths=' + k).join('&');
+      const r = await rest(path + '?' + mask + '&currentDocument.exists=true', { method: 'PATCH',
+        body: JSON.stringify({ fields: Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, enc(v)])) }) });
+      if (!r.ok) throw new Error('firestore update ' + r.status);
+    }
+  }) };
+}
+
+// Erst „bereit“, wenn wirklich alles geht: Schlüssel da, Login klappt, Regeln veröffentlicht, Mollie nimmt Zahlungen an.
+let okBis = 0;
+export async function pruefen() {
+  if (!process.env.MOLLIE_API_KEY) return 'mollie_schluessel_fehlt';
+  if (!process.env.FIREBASE_SERVER_PASSWORD) return 'server_passwort_fehlt';
+  if (Date.now() < okBis) return '';
+  try { await token(); } catch { return 'server_login'; }
+  try { const r = await rest('system/zahlung'); if (r.status !== 404 && !r.ok) return 'regeln'; } catch { return 'datenbank'; }
+  if (!/^live_/.test(process.env.MOLLIE_API_KEY)) return 'mollie_kein_live_schluessel';
+  try { const m = await mollie('/methods'); if (!m.count) return 'mollie_keine_zahlungsart'; } catch { return 'mollie_schluessel'; }
+  okBis = Date.now() + 10 * 60000;
+  return '';
 }
 
 export async function settings() {

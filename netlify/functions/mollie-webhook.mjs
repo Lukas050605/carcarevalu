@@ -20,7 +20,10 @@ export default async (req) => {
         depositCents: +m.depositCents || 0, rateCents: +m.rateCents || null, molliePayment: id });
   } else if (m.resId) {
     const ref = db().doc('reservierungen/' + m.resId), snap = await ref.get();
-    if (snap.exists && !snap.data().paid) await ref.update({ paid: true, paidMarkedAt: now, paidVia: 'mollie', molliePayment: id });
+    if (snap.exists) {
+      await db().doc('belegt/' + m.resId).update({ paid: true });   // Zeitfenster fest belegen, sonst wird es nach 30 Min wieder frei
+      if (!snap.data().paid) await ref.update({ paid: true, paidMarkedAt: now, paidVia: 'mollie', molliePayment: id, resCents: cents });
+    }
   }
   return json({ ok: true });
 };

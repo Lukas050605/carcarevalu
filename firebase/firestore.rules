@@ -7,6 +7,17 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email == 'info@carcarevalu.de';
     }
 
+    // Login des Zahlungs-Servers (Netlify): darf nur Mollie-Zahlungen eintragen
+    function isServer() {
+      return request.auth != null && request.auth.token.email == 'zahlung@carcarevalu.de';
+    }
+    function nurFelder(felder) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(felder);
+    }
+    match /system/{id} {
+      allow get: if isServer();      // nur zum Prüfen, ob die Verbindung steht
+    }
+
     // Preise: jeder darf lesen (Kunden-App zeigt sie an), nur du darfst ändern
     match /einstellungen/{id} {
       allow read: if true;
@@ -33,7 +44,11 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','stoppedAt']))
         // … oder vor der Schlüsselübergabe abbrechen
         || (resource.data.status == 'angemeldet' && request.resource.data.status == 'storniert'
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']))
+        // Zahlungs-Server: Bezahlung für einen gestoppten Auftrag eintragen
+        || (isServer() && resource.data.status == 'gestoppt' && request.resource.data.status in ['gestoppt', 'bezahlt']
+            && nurFelder(['status','paidAt','paidVia','paidCents','workMin','workCents','feeCents','depositCents',
+                 'rateCents','molliePayment','checkoutCents']));
     }
 
     // Status-Suche über Kennzeichen + Code
@@ -44,10 +59,12 @@ service cloud.firestore {
         && resource.data.createdAt < request.time.toMillis() - 12 * 3600 * 1000;
     }
 
-    // Reservierungen (5 € über Stripe) – Kunde legt an, nur du siehst die Liste
+    // Reservierungen (5 € online) – Kunde legt an, nur du siehst die Liste
     match /reservierungen/{id} {
       allow get: if true;
-      allow list, update, delete: if isAdmin();
+      allow list, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (isServer() && nurFelder(['paid','paidMarkedAt','paidVia','molliePayment','resCents']));
       allow create: if request.resource.data.paid == false && request.resource.data.status == 'offen'
         && request.resource.data.keys().hasOnly(['day','from','to','estMin','name','plate','plateKey','phone',
              'resCents','paid','status','createdAt','consentAt'])
@@ -63,7 +80,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['day','from','to','paid','createdAt'])
         && request.resource.data.to > request.resource.data.from
         && request.resource.data.to - request.resource.data.from <= 4 * 3600 * 1000;
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin() || (isServer() && nurFelder(['paid']));
+      allow delete: if isAdmin();
     }
   }
 }
