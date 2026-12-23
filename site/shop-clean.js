@@ -26,22 +26,27 @@ var CFG = {
   firma: "CAR CARE VALU"
 };
 var PAY = { ready: false };   // Mollie-Zahlung eingerichtet? (wird beim Start abgefragt)
-var DEFAULTS = { rateCents: 129, minCents: 2500, autoAn: true, autoAb: 12, autoPlus: 10, autoMax: 159, autoTag: "", autoInfo: "", graceMin: 15, blockMin: 15, blockCents: 500, plaetze: 1, pufferMin: 5, oeffnet: "10:00", schliesst: "21:00", tage: "2027-01-16", resCents: 500, kulanzMin: 15, resBis: "15:00" };
+var DEFAULTS = { rateCents: 129, minCents: 2500, autoAn: true, autoAb: 12, autoPlus: 10, autoMax: 159, autoUnter: 8, autoMin: 129, autoTag: "", autoInfo: "", graceMin: 15, blockMin: 15, blockCents: 500, plaetze: 1, pufferMin: 5, oeffnet: "10:00", schliesst: "21:00", tage: "2027-01-16", resCents: 500, kulanzMin: 15, resBis: "15:00" };
 /* Preisstand: gespeicherte Minutenpreise aus der Kasse gelten nur, wenn sie nach der letzten Umstellung (1,29 €) gespeichert wurden */
 var PREIS_STAND = 3;
 /* Preis-Automatik: ab autoAb bezahlten Autos an einem Tag steigt der Minutenpreis um autoPlus Cent, höchstens bis autoMax.
+   Bei weniger als autoUnter Autos sinkt er um dieselbe Stufe, mindestens autoMin. Eingetragene Öffnungstage ohne Kunden zählen als 0 Autos.
    Gewertet wird jeder Tag nur einmal und erst nach Ladenschluss. cur = gespeicherte Einstellungen, jobs = Aufträge der letzten 14 Tage */
 function autoPreisNeu(cur, jobs, now){
   var heute = dayKey(now), offen = jobs.some(function(j){ return ["angemeldet","laeuft","gestoppt"].indexOf(j.status) >= 0 && dayKey(j.createdAt) === heute; });
   var d = new Date(now), zu = String(cur.schliesst || "21:00").split(":"), nachSchluss = d.getHours() * 60 + d.getMinutes() >= (+zu[0]) * 60 + (+zu[1]);
   var tage = {}; jobs.forEach(function(j){ if (j.status === "bezahlt" && j.paidAt){ var k = dayKey(j.paidAt); tage[k] = (tage[k] || 0) + 1; } });
+  String(cur.tage || "").split(",").forEach(function(k){ k = k.trim(); if (/^\d{4}-\d\d-\d\d$/.test(k) && !tage[k] && new Date(k + "T12:00").getTime() > now - 14*86400000) tage[k] = 0; });
   var neu = Object.assign({}, cur, { preisStand: PREIS_STAND }), geaendert = false;
   Object.keys(tage).sort().forEach(function(k){
     if (k <= (neu.autoTag || "") || k > heute || (k === heute && (!nachSchluss || offen))) return;
     neu.autoTag = k; geaendert = true;
-    if (neu.autoAn === false || tage[k] < neu.autoAb || neu.rateCents >= neu.autoMax) return;
-    var alt = neu.rateCents; neu.rateCents = Math.min(neu.autoMax, alt + neu.autoPlus);
-    neu.autoInfo = k.split("-").reverse().join(".") + ": " + tage[k] + " Autos, Preis von " + euro(alt) + " auf " + euro(neu.rateCents) + " erhöht";
+    if (neu.autoAn === false) return;
+    var alt = neu.rateCents;
+    if (tage[k] >= neu.autoAb && alt < neu.autoMax) neu.rateCents = Math.min(neu.autoMax, alt + neu.autoPlus);
+    else if (tage[k] < neu.autoUnter && tage[k] < neu.autoAb && alt > neu.autoMin) neu.rateCents = Math.max(neu.autoMin, alt - neu.autoPlus);
+    if (neu.rateCents === alt) return;
+    neu.autoInfo = k.split("-").reverse().join(".") + ": " + tage[k] + (tage[k] === 1 ? " Auto" : " Autos") + ", Preis von " + euro(alt) + " auf " + euro(neu.rateCents) + (neu.rateCents > alt ? " erhöht" : " gesenkt");
   });
   return geaendert ? neu : null;
 }
@@ -1047,7 +1052,7 @@ function Team(){
   function vAuto(){
     if (S.autoAn === false) return '<p class="small" style="margin:10px 2px 0;">Preis-Automatik ist aus. Aktuell ' + euro(S.rateCents) + '/Min.</p>';
     return '<div class="cz-card" style="margin-top:10px;"><b>Preis-Automatik: ' + euro(S.rateCents) + '/Min</b><p class="small" style="margin-top:4px;">' +
-      (S.rateCents >= S.autoMax ? 'Höchstpreis erreicht.' : 'Ab ' + S.autoAb + ' bezahlten Autos am Tag steigt der Preis nach Ladenschluss um ' + euro(S.autoPlus) + ', höchstens bis ' + euro(S.autoMax) + '.') +
+      'Ab ' + S.autoAb + ' bezahlten Autos am Tag ' + euro(S.autoPlus) + ' rauf, unter ' + S.autoUnter + ' Autos ' + euro(S.autoPlus) + ' runter. Immer nach Ladenschluss, zwischen ' + euro(S.autoMin) + ' und ' + euro(S.autoMax) + '.' +
       (S.autoInfo ? '<br>Zuletzt: ' + esc(S.autoInfo) : '') + '</p></div>';
   }
 
@@ -1189,9 +1194,11 @@ function Team(){
       f("ccvSBlock", "Standgebühr pro angefangene … Min", S.blockMin, "1") +
       f("ccvSBlockC", "Standgebühr pro Block (€)", (S.blockCents/100).toFixed(2), "0.5") +
       '<div class="h2" style="margin-top:18px;font-size:18px;">Preis-Automatik</div>' +
-      '<div class="field"><label for="ccvSAuto">Preis automatisch erhöhen</label><select id="ccvSAuto" style="width:100%;height:54px;font-size:17px;border-radius:13px;padding:0 12px;"><option value="1"' + (S.autoAn !== false ? ' selected' : '') + '>An</option><option value="0"' + (S.autoAn === false ? ' selected' : '') + '>Aus</option></select></div>' +
-      f("ccvSAAb", "Ab so vielen bezahlten Autos am Tag", S.autoAb, "1") +
-      f("ccvSAPl", "Erhöhung pro gutem Tag (€/Min)", (S.autoPlus/100).toFixed(2), "0.05") +
+      '<div class="field"><label for="ccvSAuto">Preis automatisch anpassen</label><select id="ccvSAuto" style="width:100%;height:54px;font-size:17px;border-radius:13px;padding:0 12px;"><option value="1"' + (S.autoAn !== false ? ' selected' : '') + '>An</option><option value="0"' + (S.autoAn === false ? ' selected' : '') + '>Aus</option></select></div>' +
+      f("ccvSAAb", "Preis rauf ab so vielen bezahlten Autos am Tag", S.autoAb, "1") +
+      f("ccvSAUn", "Preis runter bei weniger als … Autos am Tag", S.autoUnter, "1", "0 = Preis sinkt nie") +
+      f("ccvSAPl", "Stufe rauf oder runter (€/Min)", (S.autoPlus/100).toFixed(2), "0.05") +
+      f("ccvSAMn", "Mindestpreis (€/Min)", (S.autoMin/100).toFixed(2), "0.05") +
       f("ccvSAMx", "Höchstpreis (€/Min)", (S.autoMax/100).toFixed(2), "0.05") +
       '<div class="h2" style="margin-top:18px;font-size:18px;">Belegung</div>' +
       f("ccvSPl", "Plätze gleichzeitig (Autos in Pflege)", S.plaetze, "1", "1 = du allein. Mit Helfer z. B. 2.") +
@@ -1240,7 +1247,7 @@ function Team(){
     on('[data-act="saveSettings"]', "click", function(){
       var n = function(id, fb){ var v = parseFloat(String($("#" + id).value).replace(",", ".")); return isNaN(v) || v < 0 ? fb : v; };
       var s = { preisStand: PREIS_STAND, autoAn: $("#ccvSAuto").value === "1", autoAb: Math.max(1, Math.round(n("ccvSAAb", S.autoAb))), autoPlus: Math.round(n("ccvSAPl", S.autoPlus/100)*100),
-        autoMax: Math.round(n("ccvSAMx", S.autoMax/100)*100), autoTag: S.autoTag || "", autoInfo: S.autoInfo || "",
+        autoMax: Math.round(n("ccvSAMx", S.autoMax/100)*100), autoUnter: Math.round(n("ccvSAUn", S.autoUnter)), autoMin: Math.round(n("ccvSAMn", S.autoMin/100)*100), autoTag: S.autoTag || "", autoInfo: S.autoInfo || "",
         rateCents: Math.round(n("ccvSRate", S.rateCents/100)*100), minCents: Math.round(n("ccvSMin", S.minCents/100)*100),
         graceMin: Math.round(n("ccvSGrace", S.graceMin)), blockMin: Math.max(1, Math.round(n("ccvSBlock", S.blockMin))), blockCents: Math.round(n("ccvSBlockC", S.blockCents/100)*100),
         plaetze: Math.max(1, Math.round(n("ccvSPl", S.plaetze))), pufferMin: Math.round(n("ccvSPuf", S.pufferMin)),
