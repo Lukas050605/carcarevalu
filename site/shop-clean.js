@@ -869,7 +869,7 @@ function Kunde(){
       '<div class="field"><label for="ccvPhone">Handynummer</label><input id="ccvPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0170 1234567" value="' + esc(st.phone) + '"></div>' +
       '<div class="warn" style="margin-top:14px;"><b>Verbindlich:</b> Die Reservierung kostet ' + euroS(S.resCents) + ' und wird sofort per Karte, Apple Pay o. ä. bezahlt. Den Betrag ziehen wir beim Bezahlen am Zelt vom Pflegepreis ab. ' +
         'Bist du ' + S.kulanzMin + ' Minuten nach der reservierten Zeit nicht da, verfällt die Reservierung und wir behalten die ' + euroS(S.resCents) + ' als Ausfallentschädigung; dir bleibt der Nachweis, dass uns kein oder ein geringerer Schaden entstanden ist. ' +
-        'Absage bis 24 Stunden vorher (Anruf/WhatsApp): Betrag zurück.</div>' +
+        'Absage bis 12 Stunden vorher (Anruf/WhatsApp): Betrag zurück.</div>' +
       '<button class="check" data-act="rAcc1" type="button" aria-pressed="' + st.rAcc1 + '"><span class="box">' + (st.rAcc1 ? "✓" : "") + '</span><span class="t">Ich akzeptiere die Reservierungs- und <a href="agb.html" target="_blank" rel="noopener">Geschäftsbedingungen</a> und habe die <a href="' + esc(CFG.datenschutzUrl) + '" target="_blank" rel="noopener">Datenschutzhinweise</a> gelesen.</span></button>' +
       '<button class="check" data-act="rAcc2" type="button" aria-pressed="' + st.rAcc2 + '"><span class="box">' + (st.rAcc2 ? "✓" : "") + '</span><span class="t">Ich verlange ausdrücklich, dass ihr den Platz für mich reserviert und die Leistung zum gewählten Termin erbringt – auch vor Ablauf der <a href="widerruf.html" target="_blank" rel="noopener">Widerrufsfrist</a>.</span></button>' +
       (st.err ? '<div class="err">' + esc(st.err) + '</div>' : '') +
@@ -893,7 +893,7 @@ function Kunde(){
         '<div class="row"><span>Einkaufszeit (geschätzt)</span><span>' + (r.estMin || 30) + ' Min</span></div>' +
         '<div class="row"><span>Reservierung</span><span>' + euro(r.resCents || S.resCents) + '</span></div>' +
         '<div class="row"><span>Status</span><span>' + stat + '</span></div></div></div>' +
-      '<p class="small" style="margin-top:12px;">Am Tag einfach zum Zelt kommen und wie gewohnt einchecken (QR-Code oder diese Seite). Die ' + euroS(r.resCents || S.resCents) + ' werden beim Bezahlen abgezogen. Absagen bis 24 Std. vorher: ' + '<a href="tel:+4915126718415">0151 26718415</a> oder WhatsApp.</p>' +
+      '<p class="small" style="margin-top:12px;">Am Tag einfach zum Zelt kommen und wie gewohnt einchecken (QR-Code oder diese Seite). Die ' + euroS(r.resCents || S.resCents) + ' werden beim Bezahlen abgezogen. Absagen bis 12 Std. vorher: ' + '<a href="tel:+4915126718415">0151 26718415</a> oder WhatsApp.</p>' +
       '<button class="cz-btn cz-btn-primary" data-act="home" type="button">Zur Startseite</button>';
   }
 
