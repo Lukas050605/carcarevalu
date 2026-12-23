@@ -48,6 +48,16 @@ export function db() {
   }) };
 }
 
+// Ist die Anfrage mit dem Kassen-Login angemeldet? Firebase prüft das Anmelde-Token selbst.
+export async function istKasse(req) {
+  const m = /^Bearer (.+)$/.exec(req.headers.get('authorization') || '');
+  if (!m) return false;
+  const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FB.key, { method: 'POST',
+    headers: { 'content-type': 'application/json', referer: 'https://carcarevalu.de/' }, body: JSON.stringify({ idToken: m[1] }) });
+  const d = await r.json().catch(() => ({}));
+  return !!(r.ok && d.users && d.users[0] && String(d.users[0].email).toLowerCase() === 'info@carcarevalu.de');
+}
+
 // Erst „bereit“, wenn wirklich alles geht: Schlüssel da, Login klappt, Regeln veröffentlicht, Mollie nimmt Zahlungen an.
 let okBis = 0;
 export async function pruefen() {

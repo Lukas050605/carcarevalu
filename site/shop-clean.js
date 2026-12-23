@@ -224,6 +224,7 @@ function DemoStore(){
     belegtDay: function(day, cb){ return sub(function(d){ var b = d.belegt || {}; cb(Object.keys(b).map(function(k){ return Object.assign({ id: k }, b[k]); }).filter(function(x){ return x.day === day; })); }); },
     resList: function(cb){ return sub(function(d){ var r = d.res || {}, t = dayKey(); cb(Object.keys(r).map(function(k){ return Object.assign({ id: k }, r[k]); }).filter(function(x){ return x.day >= t; })); }); },
     updateRes: function(i, p, slotPatch){ var d = read(); if (d.res && d.res[i]) Object.assign(d.res[i], p); if (slotPatch && d.belegt && d.belegt[i]) Object.assign(d.belegt[i], slotPatch); write(d); return Promise.resolve(); },
+    erstatten: function(){ return Promise.resolve({ ok: true, cents: S.resCents }); },
     setBelegung: function(b){ var d = read(); d.belegung = b; write(d); return Promise.resolve(); },
     create: function(job, key){
       var d = read(), old = d.lookup[key];
@@ -271,6 +272,11 @@ function FireStore(){
     resList: function(cb){ return db.collection("reservierungen").where("day", ">=", dayKey()).onSnapshot(function(qs){ cb(qs.docs.map(withId)); }, function(){ cb([]); }); },
     updateRes: function(i, p, slotPatch){
       var b = db.batch(); b.update(db.doc("reservierungen/" + i), p); if (slotPatch) b.update(db.doc("belegt/" + i), slotPatch); return b.commit();
+    },
+    erstatten: function(i){   // Mollie-Erstattung über den Server, nur mit Kassen-Login
+      return auth.currentUser.getIdToken().then(function(tok){
+        return fetch("/.netlify/functions/refund", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + tok }, body: JSON.stringify({ id: i }) });
+      }).then(function(r){ return r.json(); }).then(function(d){ if (!d || !d.ok) throw new Error(d && d.error || "fehler"); return d; });
     },
     setBelegung: function(b){ return db.doc("einstellungen/belegung").set(b); },
     /* Pro Kennzeichen + Code gibt es eine Kette von Such-Einträgen (key, key~2, key~3 …).
@@ -882,7 +888,7 @@ function Kunde(){
     var r = st.res;
     if (!r) return '<h2 class="h2">Reservierung</h2><div class="empty" style="margin-top:14px;">Wird geladen …</div><button class="cz-btn-link" data-act="home" type="button">Zum Start</button>';
     var bis = r.from + (S.kulanzMin || 15) * 60000;
-    var stat = r.status === "verfallen" ? '<b style="color:var(--danger)">verfallen</b>' : r.status === "storniert" ? '<b style="color:var(--danger)">storniert</b>' :
+    var stat = r.status === "verfallen" ? '<b style="color:var(--danger)">verfallen</b>' : r.status === "storniert" ? '<b style="color:var(--danger)">storniert</b>' + (r.refundCents ? ' · ' + euroS(r.refundCents) + ' gehen zurück auf dein Zahlungsmittel' : '') :
       r.status === "erschienen" ? '<b class="free">eingecheckt ✓</b>' : (r.paid ? '<b class="free">bezahlt ✓ – dein Platz ist fest</b>' : '<b class="busy">Zahlung wird geprüft …</b>');
     return '<h2 class="h2">Danke, dein Platz ist reserviert!</h2>' +
       '<div class="center" style="margin:14px 0;"><div class="plate-badge"><i>D</i><span>' + esc(r.plate) + '</span></div></div>' +
@@ -1118,7 +1124,7 @@ function Kunde(){
    TEAM-KASSE (für dich)
    ========================================================= */
 function Team(){
-  var resv = [], jobs = [], user = null, err = "", unsub = null, settingsOpen = false, undoFor = null;
+  var resv = [], jobs = [], user = null, err = "", unsub = null, settingsOpen = false, undoFor = null, stornoFor = null, stornoBusy = false, stornoErr = "", stornoInfo = "";
 
   store.settings(function(s){ S = s; if (user) render(); });
   store.onAuth(function(u){
@@ -1271,8 +1277,32 @@ function Team(){
     return '<div class="job' + (over ? " over-b" : (r.paid ? "" : " warn-b")) + '"><div class="job-h"><div class="pl">' + esc(r.plate) + '</div><div class="fig"><span>' + (r.day === dayKey(now) ? "heute" : dayLabel(r.day)) + '</span><b style="color:var(--ink)">' + hhmm(r.from) + '</b></div></div>' +
       '<div class="meta">' + esc(r.name || "") + ' · ' + tel(r) + ' · ca. ' + (r.estMin || 30) + ' Min · ' + (r.paid ? '<b style="color:#2f7a45">' + euro(r.resCents || S.resCents) + ' bezahlt</b>' : '<b style="color:var(--money)">Zahlung offen' + (stale ? ' (vermutlich abgebrochen)' : '') + '</b>') +
       (over ? ' · <b style="color:var(--danger)">nicht erschienen</b>' : '') + '</div>' +
-      '<div class="cz-btn-row">' + (r.paid ? '' : '<button class="cz-btn cz-btn-primary" data-respaid="' + r.id + '" type="button">Als bezahlt markieren ✓</button>') +
-      '<button class="cz-btn cz-btn-secondary" data-resend="' + r.id + '" data-to="' + (over ? "verfallen" : "storniert") + '" type="button">' + (over ? "Verfallen" : (r.paid ? "Storniert (erstatten)" : "Löschen")) + '</button></div></div>';
+      (stornoFor === r.id ? stornoFrage(r, now) : '<div class="cz-btn-row">' + (r.paid ? '' : '<button class="cz-btn cz-btn-primary" data-respaid="' + r.id + '" type="button">Als bezahlt markieren ✓</button>') +
+      '<button class="cz-btn cz-btn-secondary" data-resend="' + r.id + '" data-to="' + (over ? "verfallen" : "storniert") + '" type="button">' + (over ? "Verfallen" : (r.paid ? "Stornieren" : "Löschen")) + '</button></div>') + '</div>';
+  }
+  /* Stornieren einer bezahlten Reservierung: erst fragen, ob das Geld zurückgeht */
+  function stornoFrage(r, now){
+    var geld = euroS(r.resCents || S.resCents), frueh = r.from - now >= 12 * 3600000, auto = r.paidVia === "mollie" && r.molliePayment;
+    return '<div class="cz-card" style="margin-top:10px;"><b>' + (auto ? geld + ' zurückerstatten?' : 'Reservierung stornieren?') + '</b>' +
+      '<p class="small" style="margin-top:4px;">' + (frueh ? 'Mehr als 12 Stunden vorher: Dem Kunden stehen die ' + geld + ' zu.' : 'Weniger als 12 Stunden vorher: Du musst die ' + geld + ' nicht erstatten.') +
+        (auto ? '' : ' Diese Zahlung lief nicht automatisch über Mollie – eine Erstattung musst du selbst machen.') + '</p>' +
+      (stornoErr ? '<div class="err" style="margin-top:8px;">' + esc(stornoErr) + '</div>' : '') +
+      (auto ? '<button class="cz-btn cz-btn-primary" data-storno="geld" type="button" style="margin-top:10px;"' + (stornoBusy ? ' disabled' : '') + '>' + (stornoBusy ? 'Wird erstattet …' : 'Ja, stornieren und ' + geld + ' erstatten') + '</button>' : '') +
+      '<div class="cz-btn-row"><button class="cz-btn cz-btn-secondary" data-storno="ohne" type="button"' + (stornoBusy ? ' disabled' : '') + '>' + (auto ? 'Ohne Erstattung' : 'Ja, stornieren') + '</button>' +
+      '<button class="cz-btn cz-btn-secondary" data-storno="nein" type="button"' + (stornoBusy ? ' disabled' : '') + '>Zurück</button></div></div>';
+  }
+  function storno(art){
+    var r = resv.find(function(x){ return x.id === stornoFor; });
+    if (stornoBusy) return;
+    if (art === "nein" || !r){ stornoFor = null; stornoErr = ""; return render(); }
+    var zu = function(p){ return store.updateRes(r.id, Object.assign({ status: "storniert", closedAt: Date.now() }, p || {}), { aus: true }); };
+    stornoBusy = true; stornoErr = ""; render();
+    (art === "geld" ? store.erstatten(r.id).then(function(d){
+      return zu({ refundCents: d.cents, refundAt: Date.now() }).then(function(){ return r.plate + ": storniert, " + euro(d.cents) + (d.schon ? " waren schon erstattet." : " gehen über Mollie zurück."); });
+    }) : zu().then(function(){ return r.plate + ": storniert ohne Erstattung."; }))
+      .then(function(txt){ stornoBusy = false; stornoFor = null; stornoInfo = txt; render(); setTimeout(function(){ if (stornoInfo === txt){ stornoInfo = ""; render(); } }, 12000); })
+      .catch(function(e){ stornoBusy = false; stornoErr = art !== "geld" ? "Das hat nicht geklappt. Bitte nochmal versuchen." : e.message === "login" ? "Bitte in der Kasse neu anmelden und nochmal versuchen." :
+        "Die Erstattung hat nicht geklappt, die Reservierung bleibt bestehen. Prüf in Mollie, ob genug Guthaben da ist, oder erstatte dort von Hand."; render(); });
   }
   function dayLabel(day){ var p = day.split("-"), d = new Date(+p[0], +p[1] - 1, +p[2]); return d.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" }); }
 
@@ -1291,6 +1321,7 @@ function Team(){
       (err ? '<div class="err">' + esc(err) + '</div>' : '') +
       '<div class="stats"><div class="cz-stat"><small>Umsatz heute</small><b>' + euro(sum) + '</b></div><div class="cz-stat"><small>Autos</small><b>' + paid.length + '</b></div><div class="cz-stat"><small>Ø €/Std</small><b>' + (mins ? euroS(Math.round(sum / mins * 60 / 100) * 100) : "–") + '</b></div></div>' +
       vAuto() + vBelegung() +
+      (stornoInfo ? '<div class="start-preis" role="status" style="margin-top:12px;">' + esc(stornoInfo) + '</div>' : '') +
       sec("Reservierungen", resv.filter(function(r){ return r.status === "offen"; }).sort(function(a,b){ return a.from - b.from; }), cardRes, "Keine offenen Reservierungen.") +
       sec("Wartet auf Schlüssel / Start", wait, cardWaiting, "Niemand wartet.") +
       sec("Läuft", run, cardRunning, "Gerade kein Auto in Pflege.") +
@@ -1355,7 +1386,10 @@ function Team(){
     });
     on("[data-key]", "click", function(e, el){ store.update(el.getAttribute("data-key"), { keyStaffAt: Date.now() }); });
     on("[data-respaid]", "click", function(e, el){ var id = el.getAttribute("data-respaid"); store.updateRes(id, { paid: true, paidMarkedAt: Date.now() }, { paid: true }); });
-    on("[data-resend]", "click", function(e, el){ var id = el.getAttribute("data-resend"); store.updateRes(id, { status: el.getAttribute("data-to"), closedAt: Date.now() }, { aus: true }); });
+    on("[data-resend]", "click", function(e, el){ var id = el.getAttribute("data-resend"), rr = resv.find(function(x){ return x.id === id; });
+      if (rr && rr.paid && el.getAttribute("data-to") === "storniert"){ stornoFor = id; stornoErr = ""; return render(); }
+      store.updateRes(id, { status: el.getAttribute("data-to"), closedAt: Date.now() }, { aus: true }); });
+    on("[data-storno]", "click", function(e, el){ storno(el.getAttribute("data-storno")); });
     on("[data-reject]", "click", function(e, el){ store.update(el.getAttribute("data-reject"), { status: "storniert" }); });
     on("[data-stop]", "click", function(e, el){ store.update(el.getAttribute("data-stop"), { status: "gestoppt", stoppedAt: Date.now(), stoppedBy: "team" }); });
     on("[data-pay]", "click", function(e, el){
