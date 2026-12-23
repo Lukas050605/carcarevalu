@@ -26,9 +26,25 @@ var CFG = {
   firma: "CAR CARE VALU"
 };
 var PAY = { ready: false };   // Mollie-Zahlung eingerichtet? (wird beim Start abgefragt)
-var DEFAULTS = { rateCents: 159, minCents: 2500, graceMin: 15, blockMin: 15, blockCents: 500, plaetze: 1, pufferMin: 5, oeffnet: "10:00", schliesst: "21:00", tage: "2027-01-16", resCents: 500, kulanzMin: 15, resBis: "15:00" };
-/* Preisstand: gespeicherte Minutenpreise aus der Kasse gelten nur, wenn sie nach der Umstellung auf 1,59 € gespeichert wurden */
-var PREIS_STAND = 2;
+var DEFAULTS = { rateCents: 129, minCents: 2500, autoAn: true, autoAb: 12, autoPlus: 10, autoMax: 159, autoTag: "", autoInfo: "", graceMin: 15, blockMin: 15, blockCents: 500, plaetze: 1, pufferMin: 5, oeffnet: "10:00", schliesst: "21:00", tage: "2027-01-16", resCents: 500, kulanzMin: 15, resBis: "15:00" };
+/* Preisstand: gespeicherte Minutenpreise aus der Kasse gelten nur, wenn sie nach der letzten Umstellung (1,29 €) gespeichert wurden */
+var PREIS_STAND = 3;
+/* Preis-Automatik: ab autoAb bezahlten Autos an einem Tag steigt der Minutenpreis um autoPlus Cent, höchstens bis autoMax.
+   Gewertet wird jeder Tag nur einmal und erst nach Ladenschluss. cur = gespeicherte Einstellungen, jobs = Aufträge der letzten 14 Tage */
+function autoPreisNeu(cur, jobs, now){
+  var heute = dayKey(now), offen = jobs.some(function(j){ return ["angemeldet","laeuft","gestoppt"].indexOf(j.status) >= 0 && dayKey(j.createdAt) === heute; });
+  var d = new Date(now), zu = String(cur.schliesst || "21:00").split(":"), nachSchluss = d.getHours() * 60 + d.getMinutes() >= (+zu[0]) * 60 + (+zu[1]);
+  var tage = {}; jobs.forEach(function(j){ if (j.status === "bezahlt" && j.paidAt){ var k = dayKey(j.paidAt); tage[k] = (tage[k] || 0) + 1; } });
+  var neu = Object.assign({}, cur, { preisStand: PREIS_STAND }), geaendert = false;
+  Object.keys(tage).sort().forEach(function(k){
+    if (k <= (neu.autoTag || "") || k > heute || (k === heute && (!nachSchluss || offen))) return;
+    neu.autoTag = k; geaendert = true;
+    if (neu.autoAn === false || tage[k] < neu.autoAb || neu.rateCents >= neu.autoMax) return;
+    var alt = neu.rateCents; neu.rateCents = Math.min(neu.autoMax, alt + neu.autoPlus);
+    neu.autoInfo = k.split("-").reverse().join(".") + ": " + tage[k] + " Autos, Preis von " + euro(alt) + " auf " + euro(neu.rateCents) + " erhöht";
+  });
+  return geaendert ? neu : null;
+}
 function mitPreisen(d){ var s = Object.assign({}, DEFAULTS, d || {}); if (!d || d.preisStand !== PREIS_STAND) s.rateCents = DEFAULTS.rateCents; return s; }
 var ZONES = [
   { id: "cockpit",    label: "Cockpit & Armaturen", car: true },
@@ -177,6 +193,7 @@ function DemoStore(){
   return {
     settings: function(cb){ return sub(function(d){ cb(mitPreisen(d.settings)); }); },
     saveSettings: function(s){ var d = read(); d.settings = s; write(d); return Promise.resolve(); },
+    autoPreis: function(){ var d = read(), n = autoPreisNeu(mitPreisen(d.settings), Object.keys(d.jobs).map(function(k){ return d.jobs[k]; }), Date.now()); if (n){ d.settings = n; write(d); } return Promise.resolve(); },
     belegung: function(cb){ return sub(function(d){ cb(d.belegung || null); }); },
     createRes: function(r){ var d = read(), i = id(); d.res = d.res || {}; d.belegt = d.belegt || {}; d.res[i] = r; d.belegt[i] = { day: r.day, from: r.from, to: r.to, paid: false, createdAt: r.createdAt }; write(d); return Promise.resolve(i); },
     getRes: function(i, cb){ return sub(function(d){ var r = d.res && d.res[i]; cb(r ? Object.assign({ id: i }, r) : null); }); },
@@ -212,6 +229,12 @@ function FireStore(){
   return {
     settings: function(cb){ return db.doc("einstellungen/preise").onSnapshot(function(s){ cb(mitPreisen(s.exists ? s.data() : null)); }, function(){ cb(Object.assign({}, DEFAULTS)); }); },
     saveSettings: function(s){ return db.doc("einstellungen/preise").set(s); },
+    autoPreis: function(){ // nur mit Kassen-Login; Transaktion, damit zwei offene Geräte nicht doppelt erhöhen
+      return db.collection("auftraege").where("createdAt", ">", Date.now() - 14*86400000).get().then(function(qs){
+        var list = qs.docs.map(withId), ref = db.doc("einstellungen/preise");
+        return db.runTransaction(function(t){ return t.get(ref).then(function(s){ var n = autoPreisNeu(mitPreisen(s.exists ? s.data() : null), list, Date.now()); if (n) t.set(ref, n); }); });
+      });
+    },
     belegung: function(cb){ return db.doc("einstellungen/belegung").onSnapshot(function(s){ cb(s.exists ? s.data() : null); }, function(){ cb(null); }); },
     createRes: function(r){
       var ref = db.collection("reservierungen").doc(), b = db.batch();
@@ -777,7 +800,7 @@ function Kunde(){
       '<button class="cz-btn-link" data-act="home" type="button">Zurück zum Start</button>';
   }
 
-  /* Wie viele Minuten der Mindestbetrag abdeckt (z. B. 25 € / 1,59 € → 15 Min) */
+  /* Wie viele Minuten der Mindestbetrag abdeckt (z. B. 25 € / 1,29 € → 19 Min) */
   function inklMin(){ return Math.floor(S.minCents / S.rateCents); }
   /* Hinweis unter dem Live-Preis */
   function minNote(j){
@@ -1014,10 +1037,19 @@ function Team(){
     if (user){
       unsub = store.all(function(list){ jobs = list; publish(false); autoStart(); render(); }, function(e){ err = "Fehler: " + e.message; render(); });
       store.resList(function(list){ resv = list; publish(false); render(); });
-      store.cleanup();
+      store.cleanup(); autoPreis();
     }
     render();
   });
+
+  function autoPreis(){ if (user) store.autoPreis().catch(function(){}); }
+  setInterval(autoPreis, 5 * 60000);
+  function vAuto(){
+    if (S.autoAn === false) return '<p class="small" style="margin:10px 2px 0;">Preis-Automatik ist aus. Aktuell ' + euro(S.rateCents) + '/Min.</p>';
+    return '<div class="cz-card" style="margin-top:10px;"><b>Preis-Automatik: ' + euro(S.rateCents) + '/Min</b><p class="small" style="margin-top:4px;">' +
+      (S.rateCents >= S.autoMax ? 'Höchstpreis erreicht.' : 'Ab ' + S.autoAb + ' bezahlten Autos am Tag steigt der Preis nach Ladenschluss um ' + euro(S.autoPlus) + ', höchstens bis ' + euro(S.autoMax) + '.') +
+      (S.autoInfo ? '<br>Zuletzt: ' + esc(S.autoInfo) : '') + '</p></div>';
+  }
 
   var lastPub = 0, lastSig = "";
   function publish(force){ // anonyme Belegung für die Kunden-App veröffentlichen (ohne Kennzeichen)
@@ -1132,7 +1164,7 @@ function Team(){
       '<button class="chip-btn" data-act="settings" type="button">⚙︎</button>' + (DEMO ? "" : '<button class="chip-btn" data-act="logout" type="button">Logout</button>') + '</div>' +
       (err ? '<div class="err">' + esc(err) + '</div>' : '') +
       '<div class="stats"><div class="cz-stat"><small>Umsatz heute</small><b>' + euro(sum) + '</b></div><div class="cz-stat"><small>Autos</small><b>' + paid.length + '</b></div><div class="cz-stat"><small>Ø €/Std</small><b>' + (mins ? euroS(Math.round(sum / mins * 60 / 100) * 100) : "–") + '</b></div></div>' +
-      vBelegung() +
+      vAuto() + vBelegung() +
       sec("Reservierungen", resv.filter(function(r){ return r.status === "offen"; }).sort(function(a,b){ return a.from - b.from; }), cardRes, "Keine offenen Reservierungen.") +
       sec("Wartet auf Schlüssel / Start", wait, cardWaiting, "Niemand wartet.") +
       sec("Läuft", run, cardRunning, "Gerade kein Auto in Pflege.") +
@@ -1156,6 +1188,11 @@ function Team(){
       f("ccvSGrace", "Abholzeit nach Stopp (Min)", S.graceMin, "1") +
       f("ccvSBlock", "Standgebühr pro angefangene … Min", S.blockMin, "1") +
       f("ccvSBlockC", "Standgebühr pro Block (€)", (S.blockCents/100).toFixed(2), "0.5") +
+      '<div class="h2" style="margin-top:18px;font-size:18px;">Preis-Automatik</div>' +
+      '<div class="field"><label for="ccvSAuto">Preis automatisch erhöhen</label><select id="ccvSAuto" style="width:100%;height:54px;font-size:17px;border-radius:13px;padding:0 12px;"><option value="1"' + (S.autoAn !== false ? ' selected' : '') + '>An</option><option value="0"' + (S.autoAn === false ? ' selected' : '') + '>Aus</option></select></div>' +
+      f("ccvSAAb", "Ab so vielen bezahlten Autos am Tag", S.autoAb, "1") +
+      f("ccvSAPl", "Erhöhung pro gutem Tag (€/Min)", (S.autoPlus/100).toFixed(2), "0.05") +
+      f("ccvSAMx", "Höchstpreis (€/Min)", (S.autoMax/100).toFixed(2), "0.05") +
       '<div class="h2" style="margin-top:18px;font-size:18px;">Belegung</div>' +
       f("ccvSPl", "Plätze gleichzeitig (Autos in Pflege)", S.plaetze, "1", "1 = du allein. Mit Helfer z. B. 2.") +
       f("ccvSPuf", "Puffer zwischen zwei Autos (Min)", S.pufferMin, "1") +
@@ -1202,7 +1239,9 @@ function Team(){
     on('[data-act="closeSettings2"]', "click", function(){ settingsOpen = false; render(); });
     on('[data-act="saveSettings"]', "click", function(){
       var n = function(id, fb){ var v = parseFloat(String($("#" + id).value).replace(",", ".")); return isNaN(v) || v < 0 ? fb : v; };
-      var s = { preisStand: PREIS_STAND, rateCents: Math.round(n("ccvSRate", S.rateCents/100)*100), minCents: Math.round(n("ccvSMin", S.minCents/100)*100),
+      var s = { preisStand: PREIS_STAND, autoAn: $("#ccvSAuto").value === "1", autoAb: Math.max(1, Math.round(n("ccvSAAb", S.autoAb))), autoPlus: Math.round(n("ccvSAPl", S.autoPlus/100)*100),
+        autoMax: Math.round(n("ccvSAMx", S.autoMax/100)*100), autoTag: S.autoTag || "", autoInfo: S.autoInfo || "",
+        rateCents: Math.round(n("ccvSRate", S.rateCents/100)*100), minCents: Math.round(n("ccvSMin", S.minCents/100)*100),
         graceMin: Math.round(n("ccvSGrace", S.graceMin)), blockMin: Math.max(1, Math.round(n("ccvSBlock", S.blockMin))), blockCents: Math.round(n("ccvSBlockC", S.blockCents/100)*100),
         plaetze: Math.max(1, Math.round(n("ccvSPl", S.plaetze))), pufferMin: Math.round(n("ccvSPuf", S.pufferMin)),
         oeffnet: $("#ccvSOpen").value || S.oeffnet, schliesst: $("#ccvSClose").value || S.schliesst,

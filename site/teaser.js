@@ -33,7 +33,7 @@
     '<img src="images/hero-car.jpg" alt="">' +
     '<div><span class="k">' + (heute ? "Heute live · bis 21 Uhr" : "Neu · Sa, 16.01.2027") + '</span>' +
     '<b>Shop &amp; Clean im Nidder Forum</b>' +
-    '<p>Dein Auto wird gepflegt, während du einkaufst. 10–21 Uhr, 1,59 €/Min.</p>' +
+    '<p>Dein Auto wird gepflegt, während du einkaufst. 10–21 Uhr, bezahlt wird pro Minute.</p>' +
     '<a class="go" href="shop-clean.html">Mehr erfahren →</a></div>' +
     '<button type="button" class="x" aria-label="Schließen">✕</button>';
 
