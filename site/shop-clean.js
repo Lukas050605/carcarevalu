@@ -316,6 +316,37 @@ function FireStore(){
   if (!firebase.apps.length) firebase.initializeApp(CFG.firebase);
   var db = firebase.firestore(), auth = firebase.auth();
   function withId(s){ return s.exists ? Object.assign({ id: s.id }, s.data()) : null; }
+  /* Kunden-Schreibvorgänge laufen als normale Anfrage statt über die Dauerverbindung von Firestore:
+     Die kann bei schlechtem Netz endlos hängen. Hier: Zeitlimit, bis zu 3 Versuche, dann klare Meldung. */
+  var DOCS = "projects/" + CFG.firebase.projectId + "/databases/(default)/documents", API = "https://firestore.googleapis.com/v1/";
+  function enc(v){ return v === null || v === undefined ? { nullValue: null } : typeof v === "boolean" ? { booleanValue: v } : typeof v === "number" ? (v % 1 === 0 ? { integerValue: String(v) } : { doubleValue: v }) :
+    Array.isArray(v) ? { arrayValue: { values: v.map(enc) } } : typeof v === "object" ? { mapValue: { fields: encF(v) } } : { stringValue: String(v) }; }
+  function encF(o){ var f = {}; Object.keys(o).forEach(function(k){ f[k] = enc(o[k]); }); return f; }
+  function dec(v){ return "integerValue" in v ? +v.integerValue : "doubleValue" in v ? v.doubleValue : "stringValue" in v ? v.stringValue : "booleanValue" in v ? v.booleanValue :
+    "arrayValue" in v ? (v.arrayValue.values || []).map(dec) : "mapValue" in v ? decF(v.mapValue.fields) : null; }
+  function decF(f){ var o = {}; Object.keys(f || {}).forEach(function(k){ o[k] = dec(f[k]); }); return o; }
+  function anfrage(url, body, n){
+    n = n || 0;
+    var c = window.AbortController ? new AbortController() : null, uhr = null;
+    var limit = new Promise(function(_, nein){ uhr = setTimeout(function(){ if (c) c.abort(); nein(new Error("zeit")); }, 8000); });
+    var los = fetch(API + url + (url.indexOf("?") < 0 ? "?" : "&") + "key=" + CFG.firebase.apiKey, { method: body ? "POST" : "GET", cache: "no-store", signal: c ? c.signal : undefined, headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined })
+      .then(function(r){ if (r.status >= 500 || r.status === 429) throw new Error("server"); return r.json().catch(function(){ return {}; }).then(function(d){ return { status: r.status, d: d }; }); });
+    return Promise.race([los, limit]).then(function(x){ clearTimeout(uhr); return x; }, function(e){
+      clearTimeout(uhr); if (n >= 2) throw new Error("netz");
+      return new Promise(function(ja){ setTimeout(ja, 1200); }).then(function(){ return anfrage(url, body, n + 1); });
+    });
+  }
+  function holen(pfad){ return anfrage(DOCS + "/" + pfad).then(function(x){ if (x.status === 404) return null; if (x.status !== 200) throw new Error("lesen " + x.status); return decF(x.d.fields); }); }
+  function schreiben(liste){   // [{ pfad, daten, nur: true = nur diese Felder ändern }] → true, oder false wenn die Regeln es ablehnen
+    return anfrage(DOCS + ":commit", { writes: liste.map(function(w){ var o = { update: { name: DOCS + "/" + w.pfad, fields: encF(w.daten) } };
+      if (w.nur){ o.updateMask = { fieldPaths: Object.keys(w.daten) }; o.currentDocument = { exists: true }; } return o; }) })
+      .then(function(x){ if (x.status === 200) return true; if (x.status === 403) return false; throw new Error("schreiben " + x.status); });
+  }
+  function aendern(i, daten){   // Status durch den Kunden; kam ein früherer Versuch schon an, ist das auch gut
+    return schreiben([{ pfad: "auftraege/" + i, daten: daten, nur: true }]).then(function(ok){ if (ok) return;
+      return holen("auftraege/" + i).then(function(j){ if (!j || j.status !== daten.status) throw new Error("abgelehnt"); }); });
+  }
+  var offen = {};   // schon vergebene Auftrags-ID, damit ein zweiter Versuch nichts doppelt anlegt
   return {
     settings: function(cb){ return db.doc("einstellungen/preise").onSnapshot(function(s){ cb(mitPreisen(s.exists ? s.data() : null)); }, function(){ cb(Object.assign({}, DEFAULTS)); }); },
     saveSettings: function(s){ return db.doc("einstellungen/preise").set(s); },
@@ -333,9 +364,11 @@ function FireStore(){
     letzte: function(tage){ return db.collection("auftraege").where("createdAt", ">", Date.now() - (tage + 2) * 86400000).get().then(function(qs){ return qs.docs.map(withId); }); },
     belegung: function(cb){ return db.doc("einstellungen/belegung").onSnapshot(function(s){ cb(s.exists ? s.data() : null); }, function(){ cb(null); }); },
     createRes: function(r){
-      var ref = db.collection("reservierungen").doc(), b = db.batch();
-      b.set(ref, r); b.set(db.doc("belegt/" + ref.id), { day: r.day, from: r.from, to: r.to, paid: false, createdAt: r.createdAt });
-      return b.commit().then(function(){ return ref.id; });
+      var id = db.collection("reservierungen").doc().id;
+      return schreiben([{ pfad: "reservierungen/" + id, daten: r }, { pfad: "belegt/" + id, daten: { day: r.day, from: r.from, to: r.to, paid: false, createdAt: r.createdAt } }]).then(function(ok){
+        if (ok) return id;
+        return holen("reservierungen/" + id).then(function(x){ if (!x) throw new Error("abgelehnt"); return id; });
+      });
     },
     getRes: function(i, cb){ return db.doc("reservierungen/" + i).onSnapshot(function(s){ cb(withId(s)); }, function(){ cb(null); }); },
     belegtDay: function(day, cb){ return db.collection("belegt").where("day", "==", day).onSnapshot(function(qs){ cb(qs.docs.map(withId)); }, function(){ cb([]); }); },
@@ -353,40 +386,46 @@ function FireStore(){
        Ist der vorige Auftrag bezahlt oder abgebrochen, wird der nächste freie Eintrag genommen –
        so kann man direkt nach dem Bezahlen wieder einen neuen Auftrag starten. */
     create: function(job, key){
+      var alt = offen[key], id = alt && alt.t > Date.now() - 10 * 60000 ? alt.id : db.collection("auftraege").doc().id;
+      offen[key] = { id: id, t: Date.now() };
       function attempt(n){
         var k = n ? key + "~" + (n + 1) : key;
-        var ref = db.collection("auftraege").doc(), b = db.batch();
-        b.set(ref, job); b.set(db.doc("lookup/" + k), { id: ref.id, createdAt: job.createdAt });
-        return b.commit().then(function(){ return ref.id; }).catch(function(e){
-          if (e.code !== "permission-denied") throw new Error(e.message);
-          return db.doc("lookup/" + k).get().then(function(ls){
-            var prev = ls.exists ? ls.data().id : null;
-            return prev ? db.doc("auftraege/" + prev).get() : null;
-          }).then(function(js){
-            var done = !js || !js.exists || ["bezahlt","storniert"].indexOf(js.data().status) >= 0;
-            if (done && n < 8) return attempt(n + 1);
-            throw new Error("exists");
+        return schreiben([{ pfad: "auftraege/" + id, daten: job }, { pfad: "lookup/" + k, daten: { id: id, createdAt: job.createdAt } }]).then(function(ok){
+          if (ok){ delete offen[key]; return id; }
+          return holen("auftraege/" + id).then(function(da){
+            if (da){ delete offen[key]; return id; }   // war beim vorigen Versuch schon angekommen
+            return holen("lookup/" + k).then(function(ls){ return ls && ls.id ? holen("auftraege/" + ls.id) : null; }).then(function(js){
+              if ((!js || ["bezahlt","storniert"].indexOf(js.status) >= 0) && n < 8) return attempt(n + 1);
+              throw new Error("exists");
+            });
           });
         });
       }
       return attempt(0);
     },
-    job: function(i, cb){ return db.doc("auftraege/" + i).onSnapshot(function(s){ cb(withId(s)); }, function(){ cb(null); }); },
+    /* Live-Verbindung; steht sie nicht, wird alle 6 Sekunden normal nachgefragt */
+    job: function(i, cb){
+      var live = false, sig = null, aus = false;
+      function gib(j){ var s = JSON.stringify(j); if (aus || s === sig) return; sig = s; cb(j); }
+      function frag(){ if (!live && !aus) holen("auftraege/" + i).then(function(d){ if (!live) gib(d ? Object.assign({ id: i }, d) : null); }, function(){}); }
+      var ab = db.doc("auftraege/" + i).onSnapshot({ includeMetadataChanges: true }, function(s){ live = !s.metadata.fromCache; if (live) gib(withId(s)); }, function(){ live = false; frag(); });
+      var uhr = setInterval(frag, 6000); setTimeout(frag, 1500);
+      return function(){ aus = true; clearInterval(uhr); ab(); };
+    },
     find: function(key){   // neuesten Auftrag der letzten 24 h aus der Kette holen
       var best = null;
       function step(n){
         var k = n ? key + "~" + (n + 1) : key;
-        return db.doc("lookup/" + k).get().then(function(s){
-          if (!s.exists) return best ? best.id : null;
-          var d = s.data();
+        return holen("lookup/" + k).then(function(d){
+          if (!d) return best ? best.id : null;
           if (d.createdAt > Date.now() - 86400000 && (!best || d.createdAt > best.createdAt)) best = d;
           return n < 8 ? step(n + 1) : (best ? best.id : null);
         });
       }
       return step(0);
     },
-    stop: function(i){ return db.doc("auftraege/" + i).update({ status: "gestoppt", stoppedAt: Date.now() }); },
-    cancel: function(i){ return db.doc("auftraege/" + i).update({ status: "storniert" }); },
+    stop: function(i){ return aendern(i, { status: "gestoppt", stoppedAt: Date.now() }); },
+    cancel: function(i){ return aendern(i, { status: "storniert" }); },
     update: function(i, p){ return db.doc("auftraege/" + i).update(p); },
     all: function(cb, err){ return db.collection("auftraege").where("createdAt", ">", Date.now() - 36*3600000).onSnapshot(function(qs){ cb(qs.docs.map(withId)); }, err); },
     onAuth: function(cb){ return auth.onAuthStateChanged(cb); },
@@ -1039,7 +1078,7 @@ function Kunde(){
         '<div class="ms">Start ' + hhmm(j.startedAt) + ' · geplant zurück ca. ' + hhmm(j.startedAt + j.estMin*60000) + '</div>' + prefs + (zonen.length > 1 ? '<div class="ms" style="margin-top:6px;font-size:12px;">Wir arbeiten in dieser Reihenfolge, so weit die Zeit reicht.</div>' : '') + '</div>' +
         (st.confirmStop ?
           '<div class="cz-card" style="margin-top:14px;"><b>Wirklich stoppen?</b><p class="small" style="margin-top:4px;">Ab dann wird nichts mehr gemacht und du hast ' + S.graceMin + ' Min Zeit zum Abholen und Bezahlen.</p>' +
-          '<div class="cz-btn-row"><button class="cz-btn cz-btn-secondary" data-act="noStop" type="button">Weiter pflegen</button><button class="cz-btn cz-btn-danger" data-act="yesStop" type="button">Ja, stoppen</button></div></div>'
+          '<div class="cz-btn-row"><button class="cz-btn cz-btn-secondary" data-act="noStop" type="button">Weiter pflegen</button><button class="cz-btn cz-btn-danger" data-act="yesStop" type="button"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? 'Wird gestoppt …' : 'Ja, stoppen') + '</button></div>' + (st.err ? '<div class="err" style="margin-top:8px;">' + esc(st.err) + '</div>' : '') + '</div>'
           : '<button class="stop-btn" data-act="stop" type="button"><i></i>Stopp – ich bin fertig</button>') +
         '<p class="small center" style="margin-top:10px;">Du kannst die Seite schließen. Zum Wiederkommen einfach dein Kennzeichen eingeben.</p>';
     }
@@ -1125,11 +1164,14 @@ function Kunde(){
       st._keepScroll = true; render();
     });
     on('[data-act="handover"]', "click", handover);
-    on('[data-act="cancelJob"]', "click", function(){ if (st.jobId) store.cancel(st.jobId); lsSet(MY, null); reset(); });
+    on('[data-act="cancelJob"]', "click", function(){ if (st.busy) return; if (!st.jobId){ lsSet(MY, null); return reset(); }
+      st.busy = true; st.err = ""; render();
+      store.cancel(st.jobId).then(function(){ st.busy = false; lsSet(MY, null); reset(); }, function(){ st.busy = false; st.err = "Das Abbrechen ist nicht angekommen. Bitte prüf dein Netz und versuch es nochmal."; render(); }); });
     on('[data-act="doFind"]', "click", doFind);
     on('[data-act="stop"]', "click", function(){ st.confirmStop = true; render(); });
     on('[data-act="noStop"]', "click", function(){ st.confirmStop = false; render(); });
-    on('[data-act="yesStop"]', "click", function(){ st.confirmStop = false; store.stop(st.jobId); });
+    on('[data-act="yesStop"]', "click", function(){ if (st.busy) return; st.busy = true; st.err = ""; render();
+      store.stop(st.jobId).then(function(){ st.busy = false; st.confirmStop = false; render(); }, function(){ st.busy = false; st.err = "Der Stopp ist nicht angekommen. Bitte prüf dein Netz und tippe nochmal, oder sag uns am Zelt Bescheid."; render(); }); });
     on('[data-act="leave"]', "click", function(){ lsSet(MY, null); reset(); });
   }
   function saveInputs(){
@@ -1162,7 +1204,7 @@ function Kunde(){
       st.busy = false; lsSet(MY, { id: id, until: now + 12*3600000 }); watch(id);
     }).catch(function(e){
       st.busy = false;
-      st.err = e.message === "exists" ? "Für dieses Kennzeichen läuft heute schon ein Auftrag. Bitte sprich uns am Zelt an." : "Verbindung fehlgeschlagen. Bitte nochmal versuchen.";
+      st.err = e.message === "exists" ? "Für dieses Kennzeichen läuft heute schon ein Auftrag. Bitte sprich uns am Zelt an." : "Das hat nicht geklappt, wahrscheinlich ist das Netz gerade schwach. Tippe bitte nochmal auf „Übergabe bestätigen“.";
       render();
     });
   }
