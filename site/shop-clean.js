@@ -814,22 +814,69 @@ function Kunde(){
     return euroS(S.minCents) + ' pauschal bis Minute ' + inklMin() + ' – danach ' + euro(S.rateCents) + ' je Minute';
   }
 
-  /* Digitaler Beleg (Kleinunternehmer, § 19 UStG) – zum Speichern oder Drucken */
-  function belegHtml(j, c){
+  /* Digitaler Beleg (Kleinunternehmer, § 19 UStG) – als PDF zum Speichern */
+  function belegDaten(j, c){
     var d = new Date(j.paidAt || Date.now()), nr = "SC-" + d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0") + "-" + String(j.id || st.jobId || "").slice(0, 6).toUpperCase();
-    var via = { online: "Online (Mollie)", karte: "Karte am Zelt", bar: "Bar" }[j.paidVia] || "Karte";
-    return '<div class="cz-card beleg" id="ccvBeleg"><div class="beleg-h"><b>Beleg</b><span>' + esc(nr) + '</span></div>' +
+    var rows = [["Datum", d.toLocaleDateString("de-DE") + ", " + hhmm(d.getTime()) + " Uhr"], ["Fahrzeug", j.plate || ""], ["Innenpflege Shop & Clean (" + c.min + " Min)", euro(c.work)]];
+    if (c.fee) rows.push(["Standgebühr", euro(c.fee)]);
+    if (j.depositCents) rows.push(["Reservierung (vorab bezahlt)", "-" + euro(j.depositCents)]);
+    rows.push(["Bezahlt", euro(c.total), 1], ["Zahlungsart", { online: "Online (Mollie)", karte: "Karte am Zelt", bar: "Bar" }[j.paidVia] || "Karte"]);
+    return { nr: nr, rows: rows, ust: "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet." };
+  }
+  function belegHtml(j, c){
+    var b = belegDaten(j, c);
+    return '<div class="cz-card beleg" id="ccvBeleg"><div class="beleg-h"><b>Beleg</b><span>' + esc(b.nr) + '</span></div>' +
       '<p class="beleg-firma"><b>CAR CARE VALU</b> · Inhaber Lukas Scheuermann<br>Himbacher Str. 10, 63694 Limeshain</p>' +
-      '<div class="rows">' +
-        '<div class="row"><span>Datum</span><span>' + d.toLocaleDateString("de-DE") + ', ' + hhmm(d.getTime()) + ' Uhr</span></div>' +
-        '<div class="row"><span>Fahrzeug</span><span>' + esc(j.plate || "") + '</span></div>' +
-        '<div class="row"><span>Innenpflege Shop &amp; Clean (' + c.min + ' Min)</span><span class="cz-mono">' + euro(c.work) + '</span></div>' +
-        (c.fee ? '<div class="row"><span>Standgebühr</span><span class="cz-mono">' + euro(c.fee) + '</span></div>' : '') +
-        (j.depositCents ? '<div class="row"><span>Reservierung (vorab bezahlt)</span><span class="cz-mono">−' + euro(j.depositCents) + '</span></div>' : '') +
-        '<div class="row total"><span>Bezahlt</span><span class="cz-mono">' + euro(c.total) + '</span></div>' +
-        '<div class="row"><span>Zahlungsart</span><span>' + via + '</span></div>' +
-      '</div><p class="beleg-ust">Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p>' +
-      '<button class="cz-btn cz-btn-secondary" data-act="printBeleg" type="button">Beleg speichern / drucken</button></div>';
+      '<div class="rows">' + b.rows.map(function(r){ return '<div class="row' + (r[2] ? ' total' : '') + '"><span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></div>'; }).join("") +
+      '</div><p class="beleg-ust">' + b.ust + '</p>' +
+      '<button class="cz-btn cz-btn-secondary" data-act="saveBeleg" type="button">Beleg speichern</button></div>';
+  }
+  /* Beleg zeichnen: t(text, x, y, größe, fett, rechtsbündig) und l(y) für Linien, Seite 420 × 595 (A5) */
+  function belegMalen(b, t, l){
+    t("CAR CARE VALU", 40, 62, 22, 1); t("Inhaber Lukas Scheuermann", 40, 82, 10); t("Himbacher Str. 10, 63694 Limeshain", 40, 96, 10); t("info@carcarevalu.de", 40, 110, 10);
+    t("Beleg", 40, 158, 18, 1); t(b.nr, 380, 158, 10, 0, 1); l(170);
+    var y = 192; b.rows.forEach(function(r){ var g = r[2] ? 14 : 11; t(r[0], 40, y, g, r[2]); t(r[1], 380, y, g, r[2], 1); l(y + 10); y += 28; });
+    t(b.ust, 40, y + 8, 9); t("Vielen Dank und gute Fahrt!", 40, y + 30, 11, 1);
+  }
+  function belegPdf(b){
+    var m = document.createElement("canvas").getContext("2d"), o = [];
+    function enc(x){ return String(x).replace(/€/g, "\x80").replace(/[–−]/g, "-").replace(/\u202f/g, "\xa0").replace(/[^\x00-\xff]/g, "?").replace(/[\\()]/g, "\\$&"); }
+    belegMalen(b, function(x, px, py, g, fett, rechts){
+      m.font = (fett ? "bold " : "") + g + "px Helvetica, Arial, sans-serif"; if (rechts) px -= m.measureText(x).width;
+      o.push("BT /F" + (fett ? 2 : 1) + " " + g + " Tf " + px.toFixed(2) + " " + (595 - py) + " Td (" + enc(x) + ") Tj ET");
+    }, function(y){ o.push("0.8 G 0.7 w 40 " + (595 - y) + " m 380 " + (595 - y) + " l S"); });
+    var inhalt = o.join("\n"), f = function(n){ return "<</Type/Font/Subtype/Type1/BaseFont/" + n + "/Encoding/WinAnsiEncoding>>"; };
+    var obj = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 420 595]/Resources<</Font<</F1 5 0 R/F2 6 0 R>>>>/Contents 4 0 R>>",
+      "<</Length " + inhalt.length + ">>\nstream\n" + inhalt + "\nendstream", f("Helvetica"), f("Helvetica-Bold")];
+    var pdf = "%PDF-1.4\n", pos = []; obj.forEach(function(x, i){ pos.push(pdf.length); pdf += (i + 1) + " 0 obj\n" + x + "\nendobj\n"; });
+    var start = pdf.length; pdf += "xref\n0 " + (obj.length + 1) + "\n0000000000 65535 f \n" + pos.map(function(p){ return String(p).padStart(10, "0") + " 00000 n \n"; }).join("") + "trailer\n<</Size " + (obj.length + 1) + "/Root 1 0 R>>\nstartxref\n" + start + "\n%%EOF";
+    var bytes = new Uint8Array(pdf.length); for (var i = 0; i < pdf.length; i++) bytes[i] = pdf.charCodeAt(i);
+    return new Blob([bytes], { type: "application/pdf" });
+  }
+  function belegBild(b){ // Bild für Browser, die nichts speichern können (z. B. in Instagram): gedrückt halten → sichern
+    var k = document.createElement("canvas"), f = 2.5; k.width = 420 * f; k.height = 480 * f; var x = k.getContext("2d");
+    x.fillStyle = "#fff"; x.fillRect(0, 0, k.width, k.height); x.scale(f, f);
+    belegMalen(b, function(t, px, py, g, fett, rechts){ x.fillStyle = "#1b1712"; x.font = (fett ? "bold " : "") + g + "px Helvetica, Arial, sans-serif"; x.textAlign = rechts ? "right" : "left"; x.fillText(t, px, py); },
+      function(y){ x.strokeStyle = "#ccc"; x.lineWidth = .7; x.beginPath(); x.moveTo(40, y); x.lineTo(380, y); x.stroke(); });
+    var alt = document.getElementById("ccvBelegBild"); if (alt) alt.remove();
+    var ov = document.createElement("div"); ov.id = "ccvBelegBild"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Beleg als Bild");
+    ov.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(13,12,10,.92);overflow:auto;padding:20px 16px 32px;text-align:center;color:#fff;font:600 16px/1.45 Manrope,Arial,sans-serif";
+    ov.innerHTML = '<p style="margin:0 auto 14px;max-width:420px">Halte das Bild gedrückt und wähle „In Fotos sichern“ oder „Bild speichern“.</p><img alt="Beleg ' + esc(b.nr) + '" style="display:block;width:100%;max-width:420px;margin:0 auto;border-radius:12px;-webkit-touch-callout:default"><button type="button" style="margin-top:16px;width:100%;max-width:420px;min-height:52px;border:0;border-radius:14px;background:#cdb48a;color:#14110d;font:800 16px Manrope,Arial,sans-serif">Fertig</button>';
+    ov.querySelector("img").src = k.toDataURL("image/png"); ov.querySelector("button").onclick = function(){ ov.remove(); };
+    document.body.appendChild(ov);
+  }
+  function saveBeleg(){
+    var j = st.job; if (!j) return;
+    var b = belegDaten(j, calc(j, S)), name = "Beleg-" + b.nr + ".pdf", blob = belegPdf(b);
+    var inApp = /Instagram|FBAN|FBAV|FB_IAB|TikTok|musical_ly|Snapchat|; wv\)/i.test(navigator.userAgent);
+    var datei = null; try { datei = new File([blob], name, { type: "application/pdf" }); } catch(e){}
+    if (!inApp && datei && matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [datei] })){
+      navigator.share({ files: [datei] }).catch(function(e){ if (!e || e.name !== "AbortError") belegBild(b); });
+      return;
+    }
+    if (inApp) return belegBild(b);
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 20000);
   }
 
   function vStatus(){
@@ -904,7 +951,7 @@ function Kunde(){
     on('[data-act="find"]', "click", function(){ go("find"); });
     on('[data-act="toRes"]', "click", function(){ saveInputs(); go("res"); });
     on('[data-act="payNow"]', "click", function(){ if (st.job) payOnline({ type: "job", id: st.jobId || st.job.id, pin: st.job.pin }); });
-    on('[data-act="printBeleg"]', "click", function(){ document.documentElement.classList.add("print-beleg"); window.print(); setTimeout(function(){ document.documentElement.classList.remove("print-beleg"); }, 500); });
+    on('[data-act="saveBeleg"]', "click", saveBeleg);
     on('[data-act="queueOk"]', "click", function(){ st.queueOk = true; go("daten"); });
     on('[data-act="showRes"]', "click", function(){ go("resok"); });
     on("[data-rday]", "click", function(e, el){ saveInputs(); st.rDay = el.getAttribute("data-rday"); st.rTime = 0; watchDay(st.rDay); st._keepScroll = true; render(); });
