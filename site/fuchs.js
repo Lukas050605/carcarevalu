@@ -206,6 +206,17 @@
       '<p><b>Wichtig:</b> Gib beim Buchen deinen <b>Abo-Code</b> ein, dann musst du den Termin nicht extra bezahlen. Er steht in der E-Mail zu deinem Abo.</p><p>Code nicht zur Hand? Ruf kurz an: ' + TEL + '.</p>' +
       '<span class="fu-lab">Passt dazu</span>' + knoepfe(["absagen", "kuendigen", "abo"]));
   }
+  /* Besucher wählt selbst, wie oft der Fuchs grüßt: immer (jedes Mal auf der Startseite), woche (Standard), nie */
+  function wann() { try { var w = localStorage.getItem("ccv_fuchs_wann"); return w === "immer" || w === "nie" ? w : "woche"; } catch (e) { return "woche"; } }
+  function wannWahl() {
+    return '<div class="fu-wann" role="group" aria-label="Wie oft soll der Fuchs dich begrüßen?"><span class="fu-lab">Wie oft soll ich dich begrüßen?</span><div>' +
+      [["immer", "Jedes Mal"], ["woche", "1× pro Woche"], ["nie", "Nie"]].map(function (x) { return '<button type="button" data-fu="wann" data-wann="' + x[0] + '" aria-pressed="' + (wann() === x[0]) + '">' + x[1] + '</button>'; }).join("") + '</div></div>';
+  }
+  function wannSetzen(b) {
+    try { localStorage.setItem("ccv_fuchs_wann", b.dataset.wann); } catch (e) {}
+    if (b.dataset.wann === "woche") ruhe();
+    b.parentNode.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+  }
   function gruss() {
     if (html.classList.contains("fu-an") || gr) return;
     var sc = seite === "shop-clean";
@@ -214,7 +225,7 @@
       (sc ? '<button type="button" class="fu-b haupt" data-tour="shopclean">Ja, erklär mir Shop &amp; Clean</button>' : '<button type="button" class="fu-b haupt" data-tour="kategorien">Ja, zeig mir alles</button><button type="button" class="fu-b" data-tour="rechner">Preis berechnen</button>') +
       '<button type="button" class="fu-b" data-fu="start">Ich habe eine Frage</button></div>' +
       (sc ? '' : '<p>Schon Abo-Kunde und du brauchst einen neuen Termin?</p><div class="fu-reihe"><button type="button" class="fu-b haupt" data-fu="abo">Ja, Abo-Termin buchen</button></div>') +
-      '<button type="button" class="fu-nein" data-fu="nein">Nein danke, ich schaue mich um</button></div></div>');
+      '<button type="button" class="fu-nein" data-fu="nein">Nein danke, ich schaue mich um</button>' + wannWahl() + '</div></div>');
     gr.setAttribute("role", "region"); gr.setAttribute("aria-label", "Begrüßung vom Fuchs");
     figur(gr.querySelector(".fu-figur"), "hallo"); document.body.appendChild(gr); html.classList.add("fu-an");
   }
@@ -226,7 +237,7 @@
       '<div class="fu-reihe">' + hier.map(function (x) { return '<button type="button" class="fu-b haupt" data-tour="' + x + '">Zeig mir: ' + esc(TOUREN[x].name) + '</button>'; }).join("") + '<button type="button" class="fu-b" data-tour="kategorien">Alle Bereiche zeigen</button><button type="button" class="fu-b" data-fu="abo">Abo-Termin buchen</button></div>' +
       '<span class="fu-lab">Passend zu dieser Seite</span>' + knoepfe(a) +
       '<span class="fu-lab">Geführte Touren auf anderen Seiten</span><div class="fu-reihe">' + mehr.map(function (x) { return '<button type="button" class="fu-b" data-tour="' + x + '">' + esc(TOUREN[x].name) + '</button>'; }).join("") + '</div>' +
-      '<span class="fu-lab">Alle Themen</span>' + knoepfe(rest), true);
+      '<span class="fu-lab">Alle Themen</span>' + knoepfe(rest) + wannWahl(), true);
   }
   function thema(id) {
     var x = THEMEN[id]; if (!x) return startseite(); if (id === "abotermin") return aboTermin();
@@ -355,7 +366,7 @@
     if (b.dataset.thema) return thema(b.dataset.thema);
     if (b.dataset.tour) return tourStart(b.dataset.tour);
     var a = b.dataset.fu;
-    if (a === "zu") zu(); else if (a === "nein") { ruhe(); grussWeg(); } else if (a === "abo") aboTermin(); else if (a === "start") startseite();
+    if (a === "zu") zu(); else if (a === "nein") { ruhe(); grussWeg(); } else if (a === "wann") wannSetzen(b); else if (a === "abo") aboTermin(); else if (a === "start") startseite();
     else if (a === "vor" && T && T.i) { T.i--; schritt(); }
     else if (a === "weiter" && T) { if (T.i < T.s.length - 1) { T.i++; schritt(); } else fertig(); }
   });
@@ -370,19 +381,22 @@
   if (offen && TOUREN[offen] && TOUREN[offen].seite === seite) setTimeout(function () { tourStart(offen); }, seite === "shop-clean" ? 1600 : 700);
   else begruessen();
 
-  /* Begrüßung: einmal pro Besuch, nach „Nein danke“ 7 Tage Ruhe. Nicht auf Rechtsseiten, im Spiel oder mitten in einem Auftrag */
+  /* Begrüßung: einmal pro Besuch, nach „Nein danke“ 7 Tage Ruhe, außer der Besucher hat etwas anderes gewählt (siehe wann). Nicht auf Rechtsseiten, im Spiel oder mitten in einem Auftrag */
   function ruhe() { try { localStorage.setItem("ccv_fuchs_ruhe", String(Date.now())); } catch (e) {} }
   function begruessen() {
     if (["impressum", "datenschutz", "agb", "widerruf", "kuendigen", "minispiel", "abo-termin"].indexOf(seite) >= 0) return;
+    var w = wann(), vorher = null; if (w === "nie") return;
     try {
-      if (sessionStorage.getItem("ccv_fuchs_gruss") || Date.now() - Number(localStorage.getItem("ccv_fuchs_ruhe") || 0) < 7 * 864e5) return;
+      vorher = sessionStorage.getItem("ccv_fuchs_gruss");
+      if (w === "immer") { if (vorher && !portal && seite !== "index") return; }
+      else if (vorher || Date.now() - Number(localStorage.getItem("ccv_fuchs_ruhe") || 0) < 7 * 864e5) return;
       if (seite === "shop-clean" && (location.search || localStorage.getItem("ccvShopClean.meinAuftrag"))) return;
     } catch (e) { return; }
     var warten = setInterval(function () { // erst wenn das Intro zu ist und kein anderes Fenster offen steht
       if (document.querySelector("#ccv-willkommen,.pm-ov") || document.hidden || html.dataset.scene) return;
       clearInterval(warten);
-      try { if (sessionStorage.getItem("ccv_fuchs_gruss")) return; } catch (e) {} // schon auf der Auswahlseite begrüßt
-      setTimeout(function () { if (document.querySelector(".pm-ov")) return; try { sessionStorage.setItem("ccv_fuchs_gruss", "1"); } catch (e) {} gruss(); }, 900);
+      try { if (sessionStorage.getItem("ccv_fuchs_gruss") !== vorher || wann() === "nie") return; } catch (e) {} // schon auf der Auswahlseite begrüßt
+      setTimeout(function () { if (document.querySelector(".pm-ov")) return; try { sessionStorage.setItem("ccv_fuchs_gruss", String(Date.now())); } catch (e) {} gruss(); }, 900);
     }, 300);
   }
 })();

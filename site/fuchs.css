@@ -63,6 +63,13 @@ html.fu-an .fu-schwanz,body:has(.pm-ov.open) .fu-schwanz{visibility:hidden}
 .fu-gruss .fu-text p{margin-bottom:8px;font-weight:700}
 .fu-nein{display:block;width:100%;min-height:44px;border:0;background:none;color:var(--muted2);font:600 14.5px var(--sans);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 
+/* Auswahl, wie oft er grüßt */
+.fu-wann{margin:6px 0 10px;padding-top:2px;border-top:1px solid var(--line)}
+.fu-wann>div{display:flex;gap:6px}
+.fu-wann button{flex:1;min-height:44px;padding:6px 4px;border:1.5px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);font:700 13.5px/1.2 var(--sans);cursor:pointer}
+.fu-wann button:hover{border-color:#f5821f}
+.fu-wann button[aria-pressed="true"]{border-color:#f5821f;background:rgba(245,130,31,.2)}
+
 /* Tour mit Leuchtrahmen */
 .fu-tour{left:18px;bottom:18px;width:min(600px,calc(100vw - 36px));display:flex;align-items:flex-end;gap:8px;pointer-events:none}
 .fu-tour .fu-figur{flex:none;width:136px;filter:drop-shadow(0 8px 16px rgba(0,0,0,.35))}
