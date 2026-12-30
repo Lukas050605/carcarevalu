@@ -2,6 +2,17 @@
 (function () {
   "use strict";
 
+  /* ---------- Werte des Rechners (nutzt auch der Fuchs in fuchs.js zum Erklären) ---------- */
+  var RECHNER = window.CCV_RECHNER = {
+    FREI: 50, SATZ: 0.89, PREISE: { basis: 59, premium: 69 },
+    ZONEN: [
+      { code: "A", bis: 50, von: 0, mittel: 50 }, { code: "B", bis: 60, von: 51, mittel: 55 },
+      { code: "C", bis: 70, von: 61, mittel: 65 }, { code: "D", bis: 80, von: 71, mittel: 75 },
+      { code: "E", bis: 90, von: 81, mittel: 85 }, { code: "F", bis: 110, von: 91, mittel: 100 }
+    ]
+  };
+  RECHNER.ZONEN.forEach(function (z) { z.auf = Math.round(Math.max(0, z.mittel - RECHNER.FREI) * 2 * RECHNER.SATZ); });
+
   /* ---------- Mobile Navigation ---------- */
   var burger = document.querySelector(".burger");
   if (burger) {
@@ -97,7 +108,7 @@
   if (calc) initCalc();
 
   function initCalc() {
-    var FREI = 50, SATZ = 0.89;
+    var FREI = RECHNER.FREI, SATZ = RECHNER.SATZ;
     var ORTE = [
       ["Limeshain","63694",0],["Altenstadt","63674",8],["Hammersbach","63546",12],["Büdingen","63654",13],
       ["Ortenberg","63683",14],["Nidderau","61130",18],["Nidda","63667",20],["Erlensee","63526",20],
@@ -130,7 +141,7 @@
     var FROST = window.CCV_FROST || { betrag: 0 };
     var frostSaison = FROST.betrag > 0 && (FROST.monate || []).indexOf(new Date().getMonth() + 1) > -1;
     var sBasis = document.getElementById("ccv-sum-basis"), sPrem = document.getElementById("ccv-sum-premium");
-    var PREISE = { basis: 59, premium: 69 };
+    var PREISE = RECHNER.PREISE;
     var OWNER = "37613678";
     var TERMIN = {
     "BASIS-GROSS-A": "98466813",
@@ -158,12 +169,7 @@
     "PREMIUM-PKW-E": "98467084",
     "PREMIUM-PKW-F": "98467108"
     };
-    var ZONEN = [
-      { code: "A", bis: 50, von: 0, mittel: 50 }, { code: "B", bis: 60, von: 51, mittel: 55 },
-      { code: "C", bis: 70, von: 61, mittel: 65 }, { code: "D", bis: 80, von: 71, mittel: 75 },
-      { code: "E", bis: 90, von: 81, mittel: 85 }, { code: "F", bis: 110, von: 91, mittel: 100 }
-    ];
-    ZONEN.forEach(function (z) { z.auf = Math.round(Math.max(0, z.mittel - FREI) * 2 * SATZ); });
+    var ZONEN = RECHNER.ZONEN;
     var bBasis = document.getElementById("ccv-go-basis");
     var bPrem = document.getElementById("ccv-go-premium");
     var zoneOut = document.getElementById("ccv-zone");

@@ -1,0 +1,94 @@
+/* Der Fuchs als Helfer auf carcarevalu.de. Figur: fuchs-figur.js, Texte und Touren: fuchs.js */
+.fx{display:block;width:100%;height:auto;overflow:visible}
+.fx-lid{opacity:0}.fx-lid.zu{opacity:1}
+.fx-bueste{overflow:hidden}.fx-bueste .fx-schatten{display:none}
+
+/* Knopf über WhatsApp */
+#fu-knopf{position:fixed;right:18px;bottom:84px;z-index:71;width:64px;height:64px;padding:0;border-radius:50%;border:2px solid #f5821f;background:#14110d;cursor:pointer;box-shadow:0 14px 30px -10px rgba(20,17,13,.6);transition:transform .3s cubic-bezier(.16,1,.3,1),opacity .2s}
+#fu-knopf:hover{transform:translateY(-3px)}
+#fu-knopf .fx{width:50px;margin:0 auto}
+#fu-knopf i{position:absolute;right:-3px;top:-3px;width:22px;height:22px;border-radius:50%;background:#f5821f;color:#14110d;font:800 14px/22px var(--sans);text-align:center}
+#fu-knopf:focus-visible,.fu button:focus-visible,.fu a:focus-visible,.fu input:focus-visible{outline:3px solid #f5821f;outline-offset:2px}
+body.fu-solo #fu-knopf{bottom:18px}
+#fu-tipp{position:fixed;right:94px;bottom:92px;z-index:71;margin:0;padding:12px 16px;border:0;border-radius:16px;background:#14110d;color:#f3efe7;font:600 14px/1.4 var(--sans);cursor:pointer;box-shadow:0 14px 30px -12px rgba(20,17,13,.6)}
+html.fu-an #fu-knopf,html.fu-an #fu-tipp,html.fu-an .wa,html.fu-an .sct{visibility:hidden}
+body:has(.pm-ov.open) #fu-knopf,body:has(.pm-ov.open) #fu-tipp,body:has(#tw-panel.open) #fu-knopf{opacity:0;pointer-events:none}
+
+/* Fenster */
+.fu{position:fixed;z-index:210;color:var(--ink);font-family:var(--sans)}
+.fu[hidden]{display:none}
+.fu-karte{position:relative;display:flex;flex-direction:column;background:var(--paper2);border:2px solid #f5821f;border-radius:20px;box-shadow:0 26px 70px -18px rgba(20,17,13,.65)}
+.fu-kopf{display:flex;align-items:center;gap:8px;min-height:44px}
+.fu-kopf b{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px;color:var(--muted2)}
+.fu-kopf button{flex:none;min-width:44px;height:44px;padding:0 10px;border:0;border-radius:12px;background:none;color:var(--ink);font:700 14px var(--sans);cursor:pointer}
+.fu-kopf button:hover{background:var(--paper3)}
+.fu-text{overflow-y:auto;overscroll-behavior:contain;outline:0}
+.fu-text h2{margin:0 0 8px;padding:0;font-family:var(--display);font-size:21px;line-height:1.2;letter-spacing:-.01em;max-width:none}
+.fu-text p{margin:0 0 10px;font-size:15.5px;line-height:1.5;color:var(--ink)}
+.fu-text ol,.fu-text ul{margin:0 0 12px;padding-left:22px}.fu-text li{margin:0 0 6px;font-size:15.5px;line-height:1.45;color:var(--ink)}
+.fu-text a:not(.fu-b){color:var(--acc);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.fu-tab{width:100%;margin:0 0 12px;border-collapse:collapse;font-size:14.5px;font-variant-numeric:tabular-nums}
+.fu-tab th,.fu-tab td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;color:var(--ink)}.fu-tab th{font-size:13px;color:var(--muted2)}
+.fu-tab td:last-child,.fu-tab th:last-child{text-align:right}.fu-tab tr.ges td{font-weight:800;border-bottom:0}.fu-tab tr.da td{background:rgba(245,130,31,.16)}
+.fu-b{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 16px;border:1.5px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);font:700 14.5px/1.25 var(--sans);text-align:left;text-decoration:none;cursor:pointer}
+.fu-b:hover{border-color:#f5821f;color:var(--ink)}
+.fu-b.haupt{background:#f5821f;border-color:#f5821f;color:#14110d}.fu-b.haupt:hover{background:#ff9640;color:#14110d}
+.fu-reihe{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
+.fu-lab{display:block;margin:12px 0 8px;font-size:13px;font-weight:700;color:var(--muted2)}
+
+.fu-hilfe{right:18px;bottom:18px;width:min(430px,calc(100vw - 20px))}
+.fu-hilfe .fu-karte{height:min(600px,calc(100vh - 190px));height:min(600px,calc(100dvh - 190px));min-height:300px;padding:4px 8px 14px 18px}
+.fu-hilfe .fu-figur{position:relative;z-index:1;width:150px;margin:0 0 -4px 10px;pointer-events:none}
+.fu-hilfe .fu-text{flex:1;padding:4px 10px 0 0}
+.fu-frage{display:flex;gap:8px;padding:12px 10px 0 0;border-top:1px solid var(--line)}
+.fu-frage input{flex:1;min-width:0;height:48px;padding:0 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);font:500 16px var(--sans)}
+.fu-frage input::placeholder{color:var(--muted2);opacity:1}
+
+/* Tour mit Leuchtrahmen */
+.fu-tour{left:18px;bottom:18px;width:min(600px,calc(100vw - 36px));display:flex;align-items:flex-end;gap:8px;pointer-events:none}
+.fu-tour .fu-figur{flex:none;width:136px;filter:drop-shadow(0 8px 16px rgba(0,0,0,.35))}
+.fu-tour .fu-karte{flex:1;min-width:0;padding:4px 8px 14px 18px;pointer-events:auto}
+.fu-tour .fu-text{max-height:38vh;padding-right:10px}
+.fu-bar{display:flex;gap:4px;margin:0 10px 12px 0}.fu-bar span{flex:1;height:5px;border-radius:3px;background:var(--paper3)}.fu-bar span.on{background:#f5821f}
+.fu-knoepfe{display:flex;gap:8px;justify-content:flex-end;padding:8px 10px 0 0}
+.fu-ring{position:fixed;z-index:205;pointer-events:none;border:3px solid #f5821f;border-radius:16px;box-shadow:0 0 0 4px rgba(245,130,31,.28),0 0 26px 6px rgba(245,130,31,.5)}
+.fu-ring[hidden]{display:none}
+html.fu-tourt .mbar{visibility:hidden}
+html.fu-tourt body{padding-bottom:300px}
+
+@media(max-width:620px){
+  #fu-knopf{right:12px;bottom:80px;width:58px;height:58px}#fu-knopf .fx{width:45px}body.fu-solo #fu-knopf{bottom:14px}
+  .fu-hilfe{left:8px;right:8px;bottom:8px;width:auto}.fu-hilfe .fu-figur{width:116px}
+  .fu-hilfe .fu-karte{height:calc(100vh - 170px);height:calc(100dvh - 170px);max-height:620px}
+  .fu-tour{left:8px;right:8px;bottom:8px;width:auto}
+  .fu-tour .fu-figur{position:absolute;left:8px;bottom:calc(100% - 6px);width:84px}
+  .fu-tour .fu-text{max-height:37vh}.fu-tour .fu-tab{margin-bottom:8px}.fu-tour .fu-tab th,.fu-tour .fu-tab td{padding:4px 6px}.fu-tour .fu-text p,.fu-tour .fu-text li{font-size:15px;margin-bottom:7px}.fu-text h2{font-size:19px}
+  html.fu-an .mbar{visibility:hidden}
+}
+@media(max-height:560px){.fu-figur{display:none}.fu-hilfe .fu-karte{height:calc(100vh - 36px);min-height:0}}
+@media print{#fu-knopf,#fu-tipp,.fu,.fu-ring{display:none!important}}
+
+@media(prefers-reduced-motion:no-preference){
+  .fx-atem{transform-origin:265px 655px;animation:fxAtem 4.2s ease-in-out infinite}
+  .fx-kopf{transform-origin:255px 385px;animation:fxKopf 7s ease-in-out infinite}
+  .fx-schwanz{transform-origin:350px 745px;animation:fxSchwanz 5.2s ease-in-out infinite}
+  .fx-lid:not(.zu){animation:fxBlinzeln 5.4s linear infinite}
+  .fx-wink{transform-origin:140px 284px;animation:fxWink 5s ease-in-out .5s infinite}
+  .fx-zeig{transform-origin:282px 284px;animation:fxZeig 3.6s ease-in-out infinite}
+  .fx-lupe{transform-origin:300px 330px;animation:fxLupe 4.4s ease-in-out infinite}
+  .fx-lampe{transform-origin:282px 290px;animation:fxLampe 4.8s ease-in-out infinite}
+  .fx-jubel{transform-origin:140px 284px;animation:fxJubel 1.1s ease-in-out 3}
+  .fu-ring{transition:left .25s,top .12s linear,width .25s,height .25s;animation:fuPuls 1.5s ease-in-out infinite}
+  .fu-karte,#fu-tipp{animation:fuAuf .3s cubic-bezier(.2,.9,.3,1.1) both}
+}
+@keyframes fxAtem{50%{transform:scale(1.008,1.014)}}
+@keyframes fxKopf{0%,100%{transform:rotate(0)}30%{transform:rotate(-1.6deg)}65%{transform:rotate(1.3deg)}}
+@keyframes fxSchwanz{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(5deg)}}
+@keyframes fxBlinzeln{0%,61%{opacity:0}62%,64%{opacity:1}65%,94%{opacity:0}95%,97%{opacity:1}98%,100%{opacity:0}}
+@keyframes fxWink{0%,44%,100%{transform:rotate(0)}8%,24%{transform:rotate(-7deg)}16%,32%{transform:rotate(5deg)}}
+@keyframes fxZeig{50%{transform:rotate(-4deg) translate(3px,0)}}
+@keyframes fxLupe{0%,100%{transform:translate(0,0)}50%{transform:translate(-13px,-8px) rotate(-4deg)}}
+@keyframes fxLampe{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(5deg)}}
+@keyframes fxJubel{50%{transform:rotate(9deg) translateY(-7px)}}
+@keyframes fuPuls{50%{box-shadow:0 0 0 8px rgba(245,130,31,.12),0 0 34px 10px rgba(245,130,31,.35)}}
+@keyframes fuAuf{from{opacity:0;transform:translateY(12px)}}

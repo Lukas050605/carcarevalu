@@ -68,6 +68,7 @@
   var gezeigt = false;
   function zeigePopup() {
     if (gezeigt || !popupErlaubt || document.querySelector(".pm-ov")) return;
+    if (document.documentElement.classList.contains("fu-an")) { setTimeout(zeigePopup, 20000); return; } /* nicht in die Erklärung des Fuchses platzen */
     try { if (sessionStorage.getItem("ccv_popup_besuch")) return; sessionStorage.setItem("ccv_popup_besuch", "abo"); } catch (e) {}
     gezeigt = true;
     merken();
