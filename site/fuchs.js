@@ -4,12 +4,15 @@
    Alles läuft im Browser: Eingetippte Fragen werden nirgendwohin gesendet und nicht gespeichert. */
 (function () {
   "use strict";
-  var F = window.CCV_FUCHS, R = window.CCV_RECHNER;
-  if (!F || !R || window.self !== window.top) return;
+  var F = window.CCV_FUCHS, portal = !!document.getElementById("portal"), eltern = null; // portal = Auswahlseite nach dem Intro, liegt als Rahmen über der Startseite
+  try { if (window.parent !== window && window.parent.document) eltern = window.parent; } catch (e) {}
+  if (portal ? !eltern : window.self !== window.top) return;
+  var R = window.CCV_RECHNER || (portal && eltern.CCV_RECHNER);
+  if (!F || !R) return;
 
   var WA = "https://wa.me/4915126718415?text=", TEL = '<a href="tel:+4915126718415">0151 26718415</a>';
   var FROST = window.CCV_FROST || { betrag: 19 }, WETTER = window.CCV_WETTER || { rotAb: 65, gelbAb: 35 };
-  var seite = (location.pathname.split("/").pop() || "index").replace(/\.html$/, "");
+  var seite = portal ? "portal" : (location.pathname.split("/").pop() || "index").replace(/\.html$/, "");
   var $ = function (q) { return document.querySelector(q); };
   function eur(n) { return n.toFixed(2).replace(".", ",") + " €"; }
   function ganz(n) { return n % 1 ? eur(n) : n + " €"; }
@@ -103,7 +106,7 @@
     kontakt: { t: "Lukas direkt fragen", pose: "hallo", k: "kontakt telefon anrufen whatsapp email mail nummer erreichen mensch lukas hilfe", mehr: [], link: ["WhatsApp schreiben", WA + encodeURIComponent("Hallo, ich habe eine Frage.")],
       h: function () { return '<p>Am schnellsten geht es per Telefon oder WhatsApp: ' + TEL + '.</p><p>Per E-Mail: <a href="mailto:info@carcarevalu.de">info@carcarevalu.de</a></p>'; } }
   };
-  var START = { index: ["rechner", "ablauf", "pakete", "abo", "shopclean", "wetter"], innenreinigung: ["pakete", "rechner", "groesse", "zusatz", "ablauf"], abo: ["abo", "abotermin", "kuendigen", "groesse"], "abo-termin": ["abotermin", "abo", "kuendigen", "absagen"], kuendigen: ["kuendigen", "abo", "kontakt"],
+  var START = { portal: ["pakete", "aufbereitung", "abo", "shopclean", "rechner", "ablauf"], index: ["rechner", "ablauf", "pakete", "abo", "shopclean", "wetter"], innenreinigung: ["pakete", "rechner", "groesse", "zusatz", "ablauf"], abo: ["abo", "abotermin", "kuendigen", "groesse"], "abo-termin": ["abotermin", "abo", "kuendigen", "absagen"], kuendigen: ["kuendigen", "abo", "kontakt"],
     aufbereitung: ["aufbereitung", "pakete", "zusatz", "ablauf"], einsatzgebiet: ["zonen", "rechner", "ort"], wetter: ["wetter", "frost", "absagen"], "shop-clean": ["shopclean", "reservieren", "beleg", "bezahlen"], gutschein: ["gutschein", "pakete", "kontakt"], minispiel: ["minispiel", "pakete", "rechner"], anfrage: ["zonen", "rechner", "kontakt"], b2b: ["firma", "kontakt"], autohaus: ["firma", "kontakt"], fitnessstudio: ["firma", "kontakt"], vermietung: ["firma", "kontakt"] };
 
   /* ---------- Touren. z = markierte Stelle, auf = Aufklappbereich öffnen ---------- */
@@ -151,7 +154,7 @@
   /* Alle Bereiche der Website, läuft auf jeder Seite. z leuchtet, wenn die Stelle gerade zu sehen ist */
   function bereich(t, pfad, text, knopf) {
     var p = pfad.replace("/", "");
-    return { t: t, z: 'header nav.desk a[href*="' + p + '"]:not(.btn), main a.card.link[href*="' + p + '"]:not([href*="abo-termin"])', h: function () { return '<p>' + text + '</p>' + (seite === p ? '<p><b>Hier bist du gerade.</b></p>' : '<p><a class="fu-b" href="' + pfad + '">' + knopf + '</a></p>'); } };
+    return { t: t, z: 'header nav.desk a[href*="' + p + '"]:not(.btn), main a.card.link[href*="' + p + '"]:not([href*="abo-termin"]), a.tile[href*="' + p + '"]', h: function () { return '<p>' + text + '</p>' + (seite === p ? '<p><b>Hier bist du gerade.</b></p>' : '<p><a class="fu-b" href="' + pfad + '">' + knopf + '</a></p>'); } };
   }
   TOUREN.kategorien = { name: "Alle Bereiche", seite: "*", s: [
     bereich("Innenreinigung", "/innenreinigung", "Für den Alltag: Wir kommen zu dir und machen dein Auto innen sauber. BASIS " + ganz(B) + ", PREMIUM " + ganz(P) + ".", "Pakete ansehen"),
@@ -245,7 +248,8 @@
   function ziel() { var l = document.querySelectorAll(T.s[T.i].z); for (var i = 0; i < l.length; i++) if (sichtbar(l[i])) return l[i]; return null; }
   function tourStart(id) {
     var t = TOUREN[id];
-    if (t.seite !== "*" && t.seite !== seite) { try { sessionStorage.setItem("ccv_fuchs_tour", id); } catch (e) {} location.href = t.url; return; }
+    if (t.seite !== "*" && t.seite !== seite) { if (portal && t.seite === "index") return insHaupt(id);
+      try { sessionStorage.setItem("ccv_fuchs_tour", id); } catch (e) {} (portal ? eltern : window).location.href = t.url; return; }
     tourEnde(); grussWeg(); if (hilfe) hilfe.hidden = true;
     t.s.forEach(function (x) { var d = x.auf && $(x.auf); if (d) d.open = true; });
     T = { id: id, i: 0, s: t.s.slice(), name: t.name };
@@ -259,6 +263,11 @@
     uhr = setInterval(takt, 200); window.addEventListener("scroll", ringSetzen, { passive: true }); window.addEventListener("resize", ringSetzen);
     schritt();
   }
+  function insHaupt(id) { // Auswahlseite schließen und die Tour auf der Startseite dahinter starten
+    var w = eltern, d = w.document.getElementById("ccv-willkommen");
+    w.setTimeout(function () { if (d) d.close(); w.CCV_FUCHS.tour(id); }, 0);
+  }
+  F.tour = tourStart;
   function tourEnde() {
     if (!T) return; T = null; clearInterval(uhr); window.removeEventListener("scroll", ringSetzen); window.removeEventListener("resize", ringSetzen);
     tour.remove(); ring.remove(); tour = ring = null; html.classList.remove("fu-tourt");
@@ -336,10 +345,12 @@
       } else { if (getComputedStyle(e).position === "static") e.style.position = "relative"; e.appendChild(b); }
     });
   }
-  schwaenze(); if (seite === "shop-clean") setInterval(schwaenze, 700); // die App dort zeichnet ihre Seite immer wieder neu
+  if (portal) html.classList.add("fu-portal"); else schwaenze();
+  if (seite === "shop-clean" && $("#ccv-zelt")) new MutationObserver(schwaenze).observe($("#ccv-zelt"), { childList: true }); // die App dort zeichnet ihre Seite immer wieder neu; so sitzen die Schwänze noch vor dem nächsten Bild
 
   /* ---------- Start ---------- */
   document.addEventListener("click", function (e) {
+    var a0 = portal && e.target.closest && e.target.closest(".fu a[href]"); if (a0 && !a0.target) a0.target = "_top";
     var b = e.target.closest && e.target.closest("[data-fu],[data-thema],[data-tour]"); if (!b || !b.closest(".fu")) return;
     if (b.dataset.thema) return thema(b.dataset.thema);
     if (b.dataset.tour) return tourStart(b.dataset.tour);
@@ -368,8 +379,9 @@
       if (seite === "shop-clean" && (location.search || localStorage.getItem("ccvShopClean.meinAuftrag"))) return;
     } catch (e) { return; }
     var warten = setInterval(function () { // erst wenn das Intro zu ist und kein anderes Fenster offen steht
-      if (document.querySelector("#ccv-willkommen,.pm-ov") || document.hidden) return;
+      if (document.querySelector("#ccv-willkommen,.pm-ov") || document.hidden || html.dataset.scene) return;
       clearInterval(warten);
+      try { if (sessionStorage.getItem("ccv_fuchs_gruss")) return; } catch (e) {} // schon auf der Auswahlseite begrüßt
       setTimeout(function () { if (document.querySelector(".pm-ov")) return; try { sessionStorage.setItem("ccv_fuchs_gruss", "1"); } catch (e) {} gruss(); }, 900);
     }, 300);
   }

@@ -5,13 +5,17 @@
 
 /* Knopf über WhatsApp */
 #fu-knopf{position:fixed;right:18px;bottom:84px;z-index:71;width:64px;height:64px;padding:0;border-radius:50%;border:2px solid #f5821f;background:#14110d;cursor:pointer;box-shadow:0 14px 30px -10px rgba(20,17,13,.6);transition:transform .3s cubic-bezier(.16,1,.3,1),opacity .2s}
-#fu-knopf:hover{transform:translateY(-3px)}
 #fu-knopf .fx{width:50px;margin:0 auto}
 #fu-knopf i{position:absolute;right:-3px;top:-3px;width:22px;height:22px;border-radius:50%;background:#f5821f;color:#14110d;font:800 14px/22px var(--sans);text-align:center}
 #fu-knopf:focus-visible,.fu button:focus-visible,.fu a:focus-visible,.fu input:focus-visible{outline:3px solid #f5821f;outline-offset:2px}
 body.fu-solo #fu-knopf{bottom:18px}
 html.fu-an #fu-knopf,html.fu-an .wa,html.fu-an .sct{visibility:hidden}
 body:has(.pm-ov.open) #fu-knopf,body:has(#tw-panel.open) #fu-knopf{opacity:0;pointer-events:none}
+
+/* Auf der Auswahlseite nach dem Intro: eigene Farben, weil dort style.css fehlt */
+.fu-portal #fu-knopf,.fu-portal .fu{--ink:#1b1712;--acc:#7d5d24;--paper:#efeae0;--paper2:#f3efe7;--paper3:#e7e0d3;--muted2:#58503f;--line:rgba(138,106,47,.26);--sans:Manrope,"Helvetica Neue",Arial,sans-serif;--display:Manrope,Arial,sans-serif}
+.fu-portal .fu h2{letter-spacing:-.03em}
+:root[data-scene] #fu-knopf{display:none}
 
 /* Fenster */
 .fu{position:fixed;z-index:210;color:var(--ink);font-family:var(--sans)}
@@ -72,7 +76,7 @@ html.fu-tourt .mbar{visibility:hidden}
 html.fu-tourt body{padding-bottom:300px}
 
 @media(max-width:760px){
-  .std-g:has(>.fu-schwanz),#ccv-zelt .std-g:has(>.fu-schwanz),#ccv-zelt .price-row:has(>.fu-schwanz){margin-top:50px}
+  .std .std-g,#ccv-zelt .std-g,#ccv-zelt .cz-hero .price-row{margin-top:50px}
   .grid>.card:has(>.fu-schwanz){margin-top:30px}
 }
 @media(max-width:620px){

@@ -338,11 +338,11 @@
   function initSlider() {
     var SETS = [
       { label: "Kofferraum — Staub und Schmutz vorher, gereinigt nachher",
-        v: "images/kofferraum-vorher.jpg", n: "images/kofferraum-nachher.jpg" },
+        v: "images/kofferraum-vorher.webp", n: "images/kofferraum-nachher.webp" },
       { label: "Fußraum — eingetretener Schmutz vorher, gereinigt und aufgefrischt nachher",
-        v: "images/fussraum-vorher.jpg", n: "images/fussraum-nachher.jpg" },
+        v: "images/fussraum-vorher.webp", n: "images/fussraum-nachher.webp" },
       { label: "Sitze und Polster — Staub und Abrieb im Gewebe vorher, gereinigt nachher",
-        v: "images/sitze-vorher.jpg", n: "images/sitze-nachher.jpg" }
+        v: "images/sitze-vorher.webp", n: "images/sitze-nachher.webp" }
     ];
     var after = document.getElementById("ba-after");
     var before = document.getElementById("ba-before");

@@ -5,7 +5,7 @@
   box-shadow:0 14px 34px -22px rgba(90,70,35,.55);
   transition:transform .3s cubic-bezier(.16,1,.3,1),opacity .25s,background .25s}
 #tw-open svg{color:var(--acc)}
-#tw-open:hover{transform:translateY(-2px);background:var(--paper3)}
+#tw-open:hover{background:var(--paper3)}
 #tw-open.hide{opacity:0;pointer-events:none;transform:translateY(8px)}
 /* WhatsApp weicht dem Panel aus */
 .wa{transition:transform .35s cubic-bezier(.16,1,.3,1),box-shadow .35s,opacity .25s}
@@ -54,7 +54,6 @@ section{padding-top:calc(clamp(56px,7vw,100px) * var(--tw-sec,1));
 .card{border-radius:calc(16px * var(--tw-rund,1))}
 [data-reveal]{transition-duration:calc(.8s * var(--tw-mot,1))}
 .hero .wrap>*{animation-duration:calc(.9s * var(--tw-mot,1))}
-.card:hover{transform:translateY(calc(-4px * var(--tw-mot,1)))}
 
 /* ---- Dunkle Farbwelt: Flächen und Bildrahmen nachziehen ---- */
 html[data-ccv-palette=nacht] body{background:var(--paper)}

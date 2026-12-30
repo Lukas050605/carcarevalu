@@ -62,7 +62,7 @@ main#inhalt{background:radial-gradient(ellipse 80% 40% at 50% 0,#fffdf9 0,transp
 /* Buttons im Stil von „Termin buchen“ */
 #ccv-zelt .cz-btn{border-radius:16px;font-weight:700;letter-spacing:-.01em;transition:transform .3s cubic-bezier(.2,.7,.25,1),filter .3s,box-shadow .3s}
 #ccv-zelt .cz-btn-primary{background:linear-gradient(108deg,#dfc593,#d2b37d);color:#211a0d;box-shadow:inset 0 0 0 1px #bda67252,0 12px 26px -16px rgba(132,94,40,.7)}
-#ccv-zelt .cz-btn-primary:not([disabled]):hover{transform:translateY(-2px);filter:brightness(1.04)}
+#ccv-zelt .cz-btn-primary:not([disabled]):hover{filter:brightness(1.04)}
 #ccv-zelt .cz-btn-primary:active{background:linear-gradient(108deg,#d6ba86,#c8a871)}
 #ccv-zelt .cz-btn-primary[disabled]{background:#e7e1d5;color:#9a9182;box-shadow:none}
 #ccv-zelt .cz-btn-secondary{background:var(--surface);border-color:rgba(78,55,18,.18);font-weight:700}
@@ -78,7 +78,6 @@ html.vom-kofferraum #ccv-zelt .cz-hero,html.vom-kofferraum #ccv-zelt .cz-wrap > 
 
 /* Breite Ansicht am PC: Startseite der App zweispaltig, Hero quer */
 #ccv-zelt .cz-wrap{max-width:none}
-.sc-page{transition:max-width .3s}
 @media (min-width:900px){
   .sc-page{max-width:760px!important}
   .sc-page:has(.sc-grid){max-width:1180px!important;padding-inline:32px!important}

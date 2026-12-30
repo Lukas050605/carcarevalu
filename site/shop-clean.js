@@ -148,9 +148,9 @@ var TIERS = [
   { ab: 75, name: "Rundum-Pflege",        txt: "Alles aus der gründlichen Pflege plus Detailarbeit: Fugen, Lüftungsdüsen und hartnäckige Stellen." }
 ];
 function tierOf(min){ var t = TIERS[0]; TIERS.forEach(function(x){ if (min >= x.ab) t = x; }); return t; }
-var IMG = { hero: "hero-car.jpg",
-  ba: { kofferraum: ["kofferraum-vorher.jpg","kofferraum-nachher.jpg"], fussraum: ["fussraum-vorher.jpg","fussraum-nachher.jpg"] },
-  zones: { cockpit: "cockpit-sauber.jpg", fahrer: "sitze-nachher.jpg", beifahrer: "sitze-nachher.jpg", hinten: "sitze-sauber.jpg", kofferraum: "kofferraum-sauber.jpg", fussraum: "fussraum-sauber.jpg" } };
+var IMG = { hero: "hero-car.webp",
+  ba: { kofferraum: ["kofferraum-vorher.webp","kofferraum-nachher.webp"], fussraum: ["fussraum-vorher.webp","fussraum-nachher.webp"] },
+  zones: { cockpit: "cockpit-sauber.webp", fahrer: "sitze-nachher.webp", beifahrer: "sitze-nachher.webp", hinten: "sitze-sauber.webp", kofferraum: "kofferraum-sauber.webp", fussraum: "fussraum-sauber.webp" } };
 function img(f){ return CFG.imgBase + f; }
 /* ========================================================= */
 

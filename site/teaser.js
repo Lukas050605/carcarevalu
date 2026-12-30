@@ -30,7 +30,7 @@
   el.className = "sct";
   el.setAttribute("aria-label", "Neu: CCV Shop & Clean");
   el.innerHTML =
-    '<img src="images/hero-car.jpg" alt="">' +
+    '<img src="images/hero-car.webp" alt="">' +
     '<div><span class="k">' + (heute ? "Heute live · bis 21 Uhr" : "Neu · Sa, 16.01.2027") + '</span>' +
     '<b>Shop &amp; Clean im Nidder Forum</b>' +
     '<p>Dein Auto wird gepflegt, während du einkaufst. Eröffnungspreis am 16. Januar: Früh dran sein lohnt sich.</p>' +
