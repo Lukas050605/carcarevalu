@@ -1,8 +1,7 @@
-/* CAR CARE VALU — Komplett-Abo: Pop-up und Abo-Vergleich vor dem Buchen */
+/* CAR CARE VALU — Pflege-Abo: Pop-up und Abo-Vergleich vor dem Buchen */
 (function () {
   "use strict";
 
-  var URL_KOMPLETT = "https://app.acuityscheduling.com/catalog.php?owner=37613678&action=addCart&clear=1&id=2286606";
   var URL_KOMFORT = "https://app.acuityscheduling.com/catalog.php?owner=37613678&action=addCart&clear=1&id=2097859";
   var URL_EXKLUSIV = "https://app.acuityscheduling.com/catalog.php?owner=37613678&action=addCart&clear=1&id=2097867";
   var KEY = "ccv_promo_zu";
@@ -41,21 +40,20 @@
     return { zu: zu, el: ov };
   }
 
-  /* ---------- 1) Pop-up Komplett-Abo ---------- */
+  /* ---------- 1) Pop-up Pflege-Abo ---------- */
   var POPUP = '' +
-    '<span class="pm-badge">⭐ EXKLUSIV NUR IM ABO</span>' +
-    '<h2>Komplett-Abo — Innen &amp; Außen</h2>' +
-    '<p class="pm-lead">Dein ganzes Auto, jeden Monat gepflegt — mit Fotodokumentation für eine Leasingrückgabe ohne böse Überraschungen.</p>' +
+    '<span class="pm-badge">⭐ PFLEGE-ABO</span>' +
+    '<h2>Jeden Monat sauber, für 40 € statt 59 €</h2>' +
+    '<p class="pm-lead">Mit dem Komfort-Abo kommen wir einmal im Monat zu dir und reinigen dein Auto innen.</p>' +
     '<ul class="pm-list">' +
-      '<li>1 Termin pro Monat, innen und außen</li>' +
-      '<li>Außenwäsche nur im Abo buchbar</li>' +
-      '<li>Zustands-Dokumentation bei jedem Termin inklusive</li>' +
-      '<li>Fester Termin, du musst an nichts denken</li>' +
-      '<li>Wir kommen zu dir und kümmern uns um alles</li>' +
+      '<li>1 Termin pro Monat, 90 Minuten</li>' +
+      '<li>Dampf und Desinfektion inklusive</li>' +
+      '<li>Monatlich kündbar</li>' +
+      '<li>Wir kommen zu dir nach Hause oder zur Arbeit</li>' +
     '</ul>' +
     '<div class="pm-cta">' +
-      '<a class="btn full" href="' + URL_KOMPLETT + '" target="_blank" rel="noopener" data-pm-zu>Komplett-Abo buchen →</a>' +
-      '<a class="btn ghost full" href="abo.html#komplett" data-pm-zu>Alle Leistungen ansehen</a>' +
+      '<a class="btn full" href="' + URL_KOMFORT + '" target="_blank" rel="noopener" data-pm-zu>Komfort-Abo buchen →</a>' +
+      '<a class="btn ghost full" href="abo.html" data-pm-zu>Beide Abos ansehen</a>' +
     '</div>' +
     '<button type="button" class="pm-later" data-pm-zu>Später</button>';
 
@@ -112,12 +110,12 @@
           '<a class="btn ghost full" href="' + URL_KOMFORT + '" target="_blank" rel="noopener" data-pm-zu>Komfort-Abo</a>' +
         '</div>' +
         '<div class="pm-c pm-hi">' +
-          '<span class="pm-tag">INNEN + AUSSEN</span>' +
-          '<span class="mono">KOMPLETT-ABO</span><b>Innen &amp; Außen</b><i>mit Außenwäsche und Foto-Doku</i>' +
-          '<a class="btn full" href="' + URL_KOMPLETT + '" target="_blank" rel="noopener" data-pm-zu>Komplett-Abo →</a>' +
+          '<span class="pm-tag">2× IM MONAT</span>' +
+          '<span class="mono">EXKLUSIV-PAKET</span><b>50,00 €</b><i>2 Reinigungen im Monat, je 120 Min.</i>' +
+          '<a class="btn full" href="' + URL_EXKLUSIV + '" target="_blank" rel="noopener" data-pm-zu>Exklusiv-Paket →</a>' +
         '</div>' +
       '</div>' +
-      '<p class="pm-fine">Alle Abos monatlich kündbar. Außenwäsche gibt es nur im Komplett-Abo. <a href="abo.html" data-pm-zu>Abo-Modelle vergleichen</a></p>';
+      '<p class="pm-fine">Alle Abos monatlich kündbar. <a href="abo.html" data-pm-zu>Abo-Modelle vergleichen</a></p>';
     modal(html, "pm-compare");
   }
 

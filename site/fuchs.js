@@ -78,11 +78,11 @@
     aufbereitung: { t: "Wann brauche ich eine Aufbereitung?", pose: "sucht", k: "aufbereitung flecken tierhaare rauch geruch leasing leasingrueckgabe verkauf stark verschmutzt angebot fotos intensiv", tour: "aufbereitung", mehr: ["pakete", "zusatz"],
       h: function () { return '<p>Wenn normales Reinigen nicht mehr reicht: starke Verschmutzung, Tierhaare, Rauchgeruch, Leasingrückgabe oder Verkauf.</p><ol><li>Formular ausfüllen, am besten Fotos per WhatsApp dazu schicken</li><li>Du bekommst ein Angebot zum Festpreis, in der Regel am selben Tag</li><li>Erst wenn du das Angebot annimmst, ist es verbindlich</li></ol><p>Einen festen Preis gibt es vorab nicht, weil er vom Zustand abhängt.</p>'; } },
     zusatz: { t: "Welche Zusatzleistungen gibt es?", pose: "prueft", k: "zusatz zusatzleistung extra leder lederpflege kindersitz motorraum geruch geruchsentfernung aussen aussenwaesche waschen", mehr: ["aufbereitung", "abo"],
-      h: function () { return '<p>Zubuchbar sind Lederpflege, Geruchsentfernung, Kindersitz-Reinigung und Motorraumreinigung. Sag beim Termin einfach, was dazu soll, und frag vorher nach dem Preis.</p><p>Außenwäsche gibt es nur im <b>Komplett-Abo</b>.</p>'; } },
+      h: function () { return '<p>Zubuchbar sind Lederpflege, Geruchsentfernung, Kindersitz-Reinigung und Motorraumreinigung. Sag beim Termin einfach, was dazu soll, und frag vorher nach dem Preis.</p><p>Außenwäsche bieten wir im Moment nicht an.</p>'; } },
     dampf: { t: "Dampf und Desinfektion", pose: "marke", k: "dampf dampfreiniger desinfektion bakterien hygiene standard", mehr: ["pakete"],
       h: function () { return '<p>Beides ist bei jedem Auto ohne Aufpreis dabei. Heißer Dampf löst Schmutz bis tief in die Fasern. Das Desinfektionsmittel zieht in die Fasern ein, statt nur auf der Oberfläche zu bleiben.</p>'; } },
     abo: { t: "Wie funktioniert das Pflege-Abo?", pose: "zeigt", k: "abo abos pflegeabo komfort exklusiv komplett monat monatlich guenstiger sparen dauerhaft", tour: "abo", mehr: ["abotermin", "kuendigen", "groesse"],
-      h: function () { return '<ul><li><b>Komfort-Abo:</b> 40 € statt ' + ganz(B) + ' pro Termin, 1 Termin im Monat</li><li><b>Exklusiv-Paket:</b> 2 Reinigungen im Monat, inklusive Polster-Auffrischung. Preis und Leistungen stehen auf der Abo-Seite</li><li><b>Komplett-Abo:</b> innen und außen, mit Fotodokumentation, ideal bei Leasing. Den Preis siehst du im Buchungsfenster</li></ul><p>So geht es: Modell wählen, online buchen, danach jeden Monat selbst einen Termin aussuchen. Für größere Autos kommen auch hier 39 % dazu.</p>'; } },
+      h: function () { return '<ul><li><b>Komfort-Abo:</b> 40 € statt ' + ganz(B) + ' pro Termin, 1 Termin im Monat</li><li><b>Exklusiv-Paket:</b> 2 Reinigungen im Monat, inklusive Polster-Auffrischung. Preis und Leistungen stehen auf der Abo-Seite</li></ul><p>So geht es: Modell wählen, online buchen, danach jeden Monat selbst einen Termin aussuchen. Für größere Autos kommen auch hier 39 % dazu.</p>'; } },
     abotermin: { t: "Ich habe schon ein Abo", pose: "hallo", k: "abo termin buchen bestehend abokunde habe schon monatstermin", mehr: ["abo", "kuendigen"], 
       h: function () { return '<p>Als Abo-Kunde buchst du deinen Monatstermin direkt über die Seite „Abo-Termin“. Dort wählst du dein Modell und landest gleich im Kalender.</p><p>Wichtig: Nicht gebuchte Termine lassen sich nicht nachholen.</p>'; } },
     kuendigen: { t: "Abo kündigen", pose: "zeigt", k: "kuendigen kuendigung vertrag beenden abo laufzeit frist", mehr: ["abo", "kontakt"], link: ["Zur Kündigungsseite", "/kuendigen"],
@@ -127,11 +127,10 @@
       { t: "6. Weiter zum Preis", z: "#pakete .card.hi .btn", h: function () { return '<p>Über „Preis berechnen“ kommst du zum Rechner. Dort siehst du den Endpreis mit Anfahrt und buchst direkt.</p>'; } }
     ] },
     abo: { name: "Pflege-Abo", seite: "abo", url: "/abo", s: [
-      { t: "1. Komplett-Abo", z: "#komplett", h: function () { return '<p>Innen und außen, einmal im Monat, mit Fotos vom Zustand bei jedem Termin. Praktisch bei Leasing. Außenwäsche gibt es nur hier.</p>'; } },
-      { t: "2. Komfort-Abo", z: "#komplett + .g2 > .card:nth-child(1)", h: function () { return '<p>Die Innenreinigung mit 90 Minuten als fester Monatstermin, für 40 € statt ' + ganz(B) + '.</p>'; } },
-      { t: "3. Exklusiv-Paket", z: "#komplett + .g2 > .card:nth-child(2)", h: function () { return '<p>120 Minuten, zwei Reinigungen im Monat und die Polster-Auffrischung ist dabei. Gut für Vielfahrer und Familien.</p>'; } },
-      { t: "4. So startest du", z: "section .steps", h: function () { return '<p>Modell wählen, online buchen, dann jeden Monat selbst einen Termin aussuchen. Bezahlt wird monatlich im Voraus.</p>'; } },
-      { t: "5. Kündigen und absagen", z: "#abo-faq .wrap", h: function () { return '<p>Kündigen geht bis 7 Tage vor Monatsende, einen Termin verschieben bis 24 Stunden vorher kostenlos. Nicht genutzte Termine lassen sich nicht nachholen.</p>'; } }
+      { t: "1. Komfort-Abo", z: "#abo-modelle > .card:nth-child(1)", h: function () { return '<p>Die Innenreinigung mit 90 Minuten als fester Monatstermin, für 40 € statt ' + ganz(B) + '.</p>'; } },
+      { t: "2. Exklusiv-Paket", z: "#abo-modelle > .card:nth-child(2)", h: function () { return '<p>120 Minuten, zwei Reinigungen im Monat und die Polster-Auffrischung ist dabei. Gut für Vielfahrer und Familien.</p>'; } },
+      { t: "3. So startest du", z: "section .steps", h: function () { return '<p>Modell wählen, online buchen, dann jeden Monat selbst einen Termin aussuchen. Bezahlt wird monatlich im Voraus.</p>'; } },
+      { t: "4. Kündigen und absagen", z: "#abo-faq .wrap", h: function () { return '<p>Kündigen geht bis 7 Tage vor Monatsende, einen Termin verschieben bis 24 Stunden vorher kostenlos. Nicht genutzte Termine lassen sich nicht nachholen.</p>'; } }
     ] },
     aufbereitung: { name: "Aufbereitung", seite: "aufbereitung", url: "/aufbereitung", s: [
       { t: "1. Normal oder Aufbereitung?", z: "main .ktable", h: function () { return '<p>Hier siehst du den Unterschied. Bei der Aufbereitung nehmen wir uns mehr Zeit, dafür hängt der Preis vom Zustand ab.</p>'; } },
@@ -157,7 +156,7 @@
   TOUREN.kategorien = { name: "Alle Bereiche", seite: "*", s: [
     bereich("Innenreinigung", "/innenreinigung", "Für den Alltag: Wir kommen zu dir und machen dein Auto innen sauber. BASIS " + ganz(B) + ", PREMIUM " + ganz(P) + ".", "Pakete ansehen"),
     bereich("Aufbereitung", "/aufbereitung", "Wenn normal reinigen nicht reicht: Flecken, Tierhaare, Geruch, Leasingrückgabe oder Verkauf. Du bekommst ein Festpreis-Angebot.", "Zur Aufbereitung"),
-    bereich("Pflege-Abo", "/abo", "Jeden Monat gepflegt und günstiger als einzeln, ab 40 €. Im Komplett-Abo ist auch die Außenwäsche dabei.", "Abos ansehen"),
+    bereich("Pflege-Abo", "/abo", "Jeden Monat gepflegt und günstiger als einzeln, ab 40 €. Komfort-Abo oder Exklusiv-Paket, monatlich kündbar.", "Abos ansehen"),
     bereich("Shop & Clean", "/shop-clean", "Du kaufst ein, wir pflegen dein Auto im Zelt am Nidder Forum. Bezahlt wird nach Minuten.", "Zu Shop & Clean"),
     bereich("Ergebnisse", "/ergebnisse", "Echte Vorher-Nachher-Bilder aus unseren Aufträgen.", "Bilder ansehen"),
     { t: "Preisrechner", z: "#ccv-anfahrt", h: function () { return '<p>Ort und Fahrzeugtyp eingeben, und du siehst sofort deinen Endpreis mit Anfahrt.</p><p><button type="button" class="fu-b" data-tour="rechner">Rechner erklären lassen</button></p>'; } },
@@ -200,8 +199,7 @@
   function extern(href, text, cls) { return '<a class="fu-b ' + (cls || "") + '" target="_blank" rel="noopener" href="' + href + '">' + text + '</a>'; }
   function aboTermin() { // Bestandskunden: normaler Termin + Abo-Code. Nicht die Kauf-Links der Abos verwenden!
     zeige("zeigt", '<h2>Welches Abo hast du?</h2><p>Ich bringe dich direkt zum Kalender.</p><div class="fu-reihe">' +
-      extern(KAL + "87583879", "Komfort-Abo, 90 Minuten", "haupt") + extern(KAL + "87583912", "Exklusiv-Paket, 120 Minuten", "haupt") +
-      extern(WA + encodeURIComponent("Hallo, ich habe das Komplett-Abo und möchte meinen nächsten Termin buchen."), "Komplett-Abo, per WhatsApp") + '</div>' +
+      extern(KAL + "87583879", "Komfort-Abo, 90 Minuten", "haupt") + extern(KAL + "87583912", "Exklusiv-Paket, 120 Minuten", "haupt") + '</div>' +
       '<p><b>Wichtig:</b> Gib beim Buchen deinen <b>Abo-Code</b> ein, dann musst du den Termin nicht extra bezahlen. Er steht in der E-Mail zu deinem Abo.</p><p>Code nicht zur Hand? Ruf kurz an: ' + TEL + '.</p>' +
       '<span class="fu-lab">Passt dazu</span>' + knoepfe(["absagen", "kuendigen", "abo"]));
   }
@@ -308,7 +306,7 @@
   var STELLEN = {
     index: [[".calc", "rechner"], [".calc .krow", "zonen", "vor"], ["#ccv-typ", "groesse", "vor"], [".calc-more", "wetter", "platz"], [".abostrip-in", "abo"], ["ol.steps", "ablauf", "vor"]],
     innenreinigung: [["#pakete .g2 > .card:nth-child(1)", "pakete"], ["#pakete .card.hi", "pakete"], ["#pakete .g2 + .g2 > .card:nth-child(1)", "groesse"], ["#pakete .g2 + .g2 > .card:nth-child(2)", "zusatz"]],
-    abo: [["#komplett", "abo"], ["#komplett + .g2 > .card:nth-child(1)", "abo"], ["#komplett + .g2 > .card:nth-child(2)", "abo"], ["ol.steps", "abotermin", "vor"], ["#abo-faq details", "kuendigen", "vor"]],
+    abo: [["#abo-modelle > .card:nth-child(1)", "abo"], ["#abo-modelle > .card:nth-child(2)", "abo"], ["ol.steps", "abotermin", "vor"], ["#abo-faq details", "kuendigen", "vor"]],
     "abo-termin": [["#abo-code", "abotermin"]],
     aufbereitung: [["main .ktable", "aufbereitung", "vor"], ["main .alt .chips", "zusatz", "vor"], ["#anfrage form", "aufbereitung"]],
     einsatzgebiet: [["#karte", "zonen", "vor"], ["main .g3 > .card:last-child", "zonen"]],
