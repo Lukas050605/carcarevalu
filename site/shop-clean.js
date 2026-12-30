@@ -24,6 +24,7 @@ var CFG = {
   imgBase: "images/",                          // Ordner mit deinen Website-Fotos
   firma: "CAR CARE VALU"
 };
+var BELEG_TAGE = 60;           // so lange kann der Kunde seinen Beleg abrufen (ab 24 h nur mit Code)
 var PAY = { ready: false };   // Mollie-Zahlung eingerichtet? (wird beim Start abgefragt)
 var DEFAULTS = { rateCents: 129, minCents: 2500, autoAn: true, autoAb: 12, autoPlus: 10, autoMax: 159, autoUnter: 8, autoMin: 129, autoTag: "", autoInfo: "", exAuf: {}, exAus: {}, treueAn: true, treueCents: 500, treueTage: 30, graceMin: 15, blockMin: 15, blockCents: 500, plaetze: 1, pufferMin: 5, oeffnet: "10:00", schliesst: "21:00", tage: "2027-01-16", resCents: 500, kulanzMin: 15, resBis: "15:00" };
 /* Preisstand: gespeicherte Minutenpreise aus der Kasse gelten nur, wenn sie nach der letzten Umstellung (1,29 €) gespeichert wurden */
@@ -299,7 +300,8 @@ function DemoStore(){
       var i = id(); d.jobs[i] = job; d.lookup[key] = { id: i, createdAt: job.createdAt }; write(d); return Promise.resolve(i);
     },
     job: function(i, cb){ return sub(function(d){ cb(d.jobs[i] ? Object.assign({ id: i }, d.jobs[i]) : null); }); },
-    find: function(key){ var l = read().lookup[key]; return Promise.resolve(l && l.createdAt > Date.now() - 86400000 ? l.id : null); },
+    find: function(key){ var l = read().lookup[key]; return Promise.resolve(l && l.createdAt > Date.now() - BELEG_TAGE * 86400000 ? l : null); },
+    auftrag: function(i){ var j = read().jobs[i]; return Promise.resolve(j || null); },
     stop: function(i){ return this.update(i, { status: "gestoppt", stoppedAt: Date.now() }); },
     cancel: function(i){ return this.update(i, { status: "storniert" }); },
     update: function(i, p){ var d = read(); if (d.jobs[i]) Object.assign(d.jobs[i], p); write(d); return Promise.resolve(); },
@@ -413,18 +415,19 @@ function FireStore(){
       var uhr = setInterval(frag, 6000); setTimeout(frag, 1500);
       return function(){ aus = true; clearInterval(uhr); ab(); };
     },
-    find: function(key){   // neuesten Auftrag der letzten 24 h aus der Kette holen
+    find: function(key){   // neuesten Auftrag der letzten 60 Tage aus der Kette holen (nach 24 h fragt doFind zusätzlich den Code ab)
       var best = null;
       function step(n){
         var k = n ? key + "~" + (n + 1) : key;
         return holen("lookup/" + k).then(function(d){
-          if (!d) return best ? best.id : null;
-          if (d.createdAt > Date.now() - 86400000 && (!best || d.createdAt > best.createdAt)) best = d;
-          return n < 8 ? step(n + 1) : (best ? best.id : null);
+          if (!d) return best;
+          if (d.createdAt > Date.now() - BELEG_TAGE * 86400000 && (!best || d.createdAt > best.createdAt)) best = d;
+          return n < 8 ? step(n + 1) : best;
         });
       }
       return step(0);
     },
+    auftrag: function(i){ return holen("auftraege/" + i); },
     stop: function(i){ return aendern(i, { status: "gestoppt", stoppedAt: Date.now() }); },
     cancel: function(i){ return aendern(i, { status: "storniert" }); },
     update: function(i, p){ return db.doc("auftraege/" + i).update(p); },
@@ -461,7 +464,8 @@ function belegHtml(j, c){
     '<p class="beleg-firma"><b>CAR CARE VALU</b> · Inhaber Lukas Scheuermann<br>Himbacher Str. 10, 63694 Limeshain</p>' +
     '<div class="rows">' + b.rows.map(function(r){ return '<div class="row' + (r[2] ? ' total' : '') + '"><span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></div>'; }).join("") +
     '</div><p class="beleg-ust">' + b.ust + '</p>' +
-    '<button class="cz-btn cz-btn-secondary" data-act="saveBeleg" type="button">Beleg speichern</button></div>';
+    '<button class="cz-btn cz-btn-secondary" data-act="saveBeleg" type="button">Beleg speichern</button>' +
+    '<p class="small" style="margin-top:8px;">Beleg später noch mal holen? Tipp hier auf der Seite auf „Status ansehen“ und gib dein Kennzeichen ein. Nach 24 Stunden brauchst du auch die letzten 4 Ziffern deiner Handynummer. Das geht ' + BELEG_TAGE + ' Tage lang.</p></div>';
 }
 /* Beleg zeichnen: t(text, x, y, größe, fett, rechtsbündig) und l(y) für Linien, Seite 420 × 595 (A5) */
 function belegMalen(b, t, l){
@@ -1034,10 +1038,11 @@ function Kunde(){
   }
 
   function vFind(){
-    return '<h2 class="h2">Wie weit ist dein Auto?</h2><p class="cz-lead">Du hast dein Auto schon bei uns im Zelt abgegeben? Gib dein Kennzeichen ein – dann siehst du live, ob wir gerade pflegen, wie lange schon und was es bisher kostet. Hier drückst du auch auf Stopp, wenn du mit dem Einkaufen fertig bist.</p>' +
+    return '<h2 class="h2">Wie weit ist dein Auto?</h2><p class="cz-lead">Du hast dein Auto schon bei uns im Zelt abgegeben? Gib dein Kennzeichen ein – dann siehst du live, ob wir gerade pflegen, wie lange schon und was es bisher kostet. Hier drückst du auch auf Stopp, wenn du mit dem Einkaufen fertig bist.</p><p class="small">Schon bezahlt? Dann findest du hier ' + BELEG_TAGE + ' Tage lang deinen letzten Beleg.</p>' +
       '<div class="field"><label for="ccvFPlate">Kennzeichen</label><input id="ccvFPlate" class="plate" type="text" autocomplete="off" autocapitalize="characters" placeholder="FB-CC 123" value="' + esc(st.plate) + '"></div>' +
+      (st.altCode ? '<div class="field"><label for="ccvFCode">Letzte 4 Ziffern deiner Handynummer</label><input id="ccvFCode" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="4567"><div class="hint">Dein Besuch ist länger als 24 Stunden her. Mit dem Code zeigen wir den Beleg nur dir.</div></div>' : '') +
       (st.err ? '<div class="err">' + esc(st.err) + '</div>' : '') +
-      '<button class="cz-btn cz-btn-primary" data-act="doFind" type="button">Status anzeigen</button>' +
+      '<button class="cz-btn cz-btn-primary" data-act="doFind" type="button">' + (st.altCode ? 'Beleg anzeigen' : 'Status anzeigen') + '</button>' +
       '<button class="cz-btn-link" data-act="home" type="button">Zurück zum Start</button>';
   }
 
@@ -1226,12 +1231,22 @@ function Kunde(){
   }
 
   function doFind(){
-    var p = $("#ccvFPlate").value;
-    st.plate = p;
+    var p = $("#ccvFPlate").value, f = $("#ccvFCode"), code = f ? digits(f.value) : "";
+    if (normPlate(p) !== normPlate(st.plate)) { st.altCode = false; code = ""; }   // anderes Kennzeichen: neu prüfen
+    st.plate = p; st.err = "";
     if (normPlate(p).length < 4){ st.err = "Bitte gib dein Kennzeichen ein."; return render(); }
-    store.find(lookupKey(p)).then(function(id){
-      if (!id){ st.err = "Kein Auftrag gefunden. Stimmt das Kennzeichen?"; return render(); }
-      lsSet(MY, { id: id, until: Date.now() + 12*3600000 }); st.err = ""; st.step = "status"; watch(id);
+    if (Date.now() < (st.sperre || 0)){ st.err = "Zu viele Versuche. Bitte warte ein paar Minuten oder ruf uns an."; return render(); }
+    store.find(lookupKey(p)).then(function(l){
+      if (!l){ st.altCode = false; st.err = "Kein Auftrag gefunden. Stimmt das Kennzeichen?"; return render(); }
+      if (l.createdAt > Date.now() - 86400000){ st.altCode = false; lsSet(MY, { id: l.id, until: Date.now() + 12*3600000 }); st.step = "status"; return watch(l.id); }
+      if (!st.altCode || code.length !== 4){ if (st.altCode) st.err = "Bitte gib die letzten 4 Ziffern deiner Handynummer ein."; st.altCode = true; return render(); }
+      return store.auftrag(l.id).then(function(j){
+        if (!j || j.status !== "bezahlt" || String(j.pin) !== code){
+          st.fehl = (st.fehl || 0) + 1; if (st.fehl >= 5){ st.fehl = 0; st.sperre = Date.now() + 5 * 60000; }
+          st.err = "Dazu haben wir keinen Beleg gefunden. Prüf Kennzeichen und die 4 Ziffern."; return render();
+        }
+        st.altCode = false; st.fehl = 0; st.step = "status"; watch(l.id);
+      });
     }).catch(function(){ st.err = "Verbindung fehlgeschlagen."; render(); });
   }
   function reset(){
