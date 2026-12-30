@@ -30,6 +30,7 @@ var DEFAULTS = { rateCents: 129, minCents: 2500, autoAn: true, autoAb: 12, autoP
 var PREIS_STAND = 3;
 /* Extras mit Festpreis. Der Preis folgt dem Minutenpreis: (Aufwand in Min × Minutenpreis + Material), auf volle Euro gerundet,
    plus Anpassung nach Nachfrage (exAuf). ab = Mindest-Einkaufszeit, damit es zeitlich passt. */
+var EXTRAS_AN = false;   // false = Extras werden nirgends angeboten (auf true stellen, um sie wieder zu zeigen)
 var EXTRAS = [
   { id: "sitze", label: "Sitze intensiv reinigen", txt: "Flecken und Polster extra behandelt. Die Sitze können danach noch leicht feucht sein.", min: 8, mat: 200, ab: 30 },
   { id: "tierhaar", label: "Tierhaare entfernen", txt: "Haare aus Polstern, Teppich und Kofferraum.", min: 7, mat: 50, ab: 30 },
@@ -37,7 +38,7 @@ var EXTRAS = [
 ];
 function extraDef(id){ return EXTRAS.find(function(x){ return x.id === id; }); }
 function extraPreis(id, s){
-  var x = extraDef(id); if (!x || (s.exAus || {})[id]) return 0;
+  var x = extraDef(id); if (!EXTRAS_AN || !x || (s.exAus || {})[id]) return 0;
   var basis = Math.ceil((x.min * s.rateCents + x.mat) / 100) * 100, plus = (s.exAuf || {})[id] || 0;
   return Math.round(Math.max(basis * .7, Math.min(basis * 1.3, basis + plus)) / 100) * 100;
 }
@@ -714,7 +715,7 @@ function Kunde(){
     '<details class="cz-legal"><summary>Leistung & Preis</summary><div>' +
       '<p>Wir pflegen den Innenraum deines Fahrzeugs nach Zeit. Wir arbeiten die von dir gewählten Bereiche in deiner Reihenfolge ab, soweit die Zeit reicht. Ein bestimmter Umfang oder ein bestimmtes Ergebnis ist nicht vereinbart. Die Übersicht „Was du bekommst“ zeigt nur, was bei einem normal genutzten Fahrzeug ungefähr möglich ist – wie viel wir tatsächlich schaffen, hängt vom Zustand deines Fahrzeugs ab.</p>' +
       '<p>Preis: ' + euro(S.rateCents) + ' pro Minute ab bestätigter Schlüsselübergabe bis zum Stopp. Jede angefangene Minute zählt voll. Mindestbetrag ' + euroS(S.minCents) + ' (deckt die ersten ' + inklMin() + ' Minuten ab). Der in der App angezeigte Schätzpreis ist unverbindlich.</p>' +
-      '<p>Extras: Wählst du ein Extra dazu, kommt der dort angezeigte Festpreis einmalig hinzu. Führen wir ein Extra nicht aus, berechnen wir es nicht.</p>' +
+      (EXTRAS_AN ? '<p>Extras: Wählst du ein Extra dazu, kommt der dort angezeigte Festpreis einmalig hinzu. Führen wir ein Extra nicht aus, berechnen wir es nicht.</p>' : '') +
       (treueAktiv(S) ? '<p>Treuebonus: Kommst du innerhalb von ' + S.treueTage + ' Tagen nach einem bezahlten Besuch an einem anderen Öffnungstag wieder, ziehen wir beim zweiten Besuch ' + euroS(S.treueCents) + ' vom Pflegepreis ab. Danach beginnt die Zählung neu. Nutze dafür dasselbe Kennzeichen und dieselbe Handynummer. Keine Barauszahlung.</p>' : '') +
       '<p>Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p></div></details>' +
     '<details class="cz-legal"><summary>Stopp, Abholung & Standgebühr</summary><div>' +
@@ -1342,7 +1343,7 @@ function Team(){
     if (S.autoAn === false) return '<p class="small" style="margin:10px 2px 0;">Preis-Automatik ist aus. Aktuell ' + euro(S.rateCents) + '/Min.</p>';
     return '<div class="cz-card" style="margin-top:10px;"><b>Preis-Automatik: ' + euro(S.rateCents) + '/Min</b><p class="small" style="margin-top:4px;">' +
       'Ab ' + S.autoAb + ' bezahlten Autos am Tag ' + euro(S.autoPlus) + ' rauf, unter ' + S.autoUnter + ' Autos ' + euro(S.autoPlus) + ' runter. Dazwischen nimmt sie den Preis, der mehr Gewinn gebracht hat. Immer nach Ladenschluss, zwischen ' + euro(S.autoMin) + ' und ' + euro(S.autoMax) + '.' +
-      '<br>Extras: ' + (EXTRAS.filter(function(x){ return extraPreis(x.id, S); }).map(function(x){ return x.label + ' ' + euroS(extraPreis(x.id, S)); }).join(', ') || 'alle aus') + '.' +
+      (EXTRAS_AN ? '<br>Extras: ' + (EXTRAS.filter(function(x){ return extraPreis(x.id, S); }).map(function(x){ return x.label + ' ' + euroS(extraPreis(x.id, S)); }).join(', ') || 'alle aus') + '.' : '') +
       (S.autoInfo ? '<br>Zuletzt: ' + esc(S.autoInfo) : '') + '</p></div>';
   }
 
@@ -1521,9 +1522,9 @@ function Team(){
       f("ccvSAPl", "Stufe rauf oder runter (€/Min)", (S.autoPlus/100).toFixed(2), "0.05") +
       f("ccvSAMn", "Mindestpreis (€/Min)", (S.autoMin/100).toFixed(2), "0.05") +
       f("ccvSAMx", "Höchstpreis (€/Min)", (S.autoMax/100).toFixed(2), "0.05") +
-      '<div class="h2" style="margin-top:18px;font-size:18px;">Extras</div><p class="small">Den Preis bestimmt die Automatik. Ausgeschaltete Extras sehen Kunden nicht.</p>' +
+      (EXTRAS_AN ? '<div class="h2" style="margin-top:18px;font-size:18px;">Extras</div><p class="small">Den Preis bestimmt die Automatik. Ausgeschaltete Extras sehen Kunden nicht.</p>' +
       EXTRAS.map(function(x){ var aus = (S.exAus || {})[x.id], p = extraPreis(x.id, Object.assign({}, S, { exAus: {} }));
-        return '<div class="field"><label for="ccvSX' + x.id + '">' + x.label + ' (' + euroS(p) + ')</label><select id="ccvSX' + x.id + '" style="width:100%;height:54px;font-size:17px;border-radius:13px;padding:0 12px;"><option value="1"' + (aus ? '' : ' selected') + '>An</option><option value="0"' + (aus ? ' selected' : '') + '>Aus</option></select></div>'; }).join("") +
+        return '<div class="field"><label for="ccvSX' + x.id + '">' + x.label + ' (' + euroS(p) + ')</label><select id="ccvSX' + x.id + '" style="width:100%;height:54px;font-size:17px;border-radius:13px;padding:0 12px;"><option value="1"' + (aus ? '' : ' selected') + '>An</option><option value="0"' + (aus ? ' selected' : '') + '>Aus</option></select></div>'; }).join("") : "") +
       '<div class="h2" style="margin-top:18px;font-size:18px;">Deine Kosten</div><p class="small">Nur für dich sichtbar. Daraus rechnet die Kasse deinen Gewinn.</p>' +
       KF.map(function(x){ return f("ccvK" + x[0], x[1], kosten ? (x[2] ? (kosten[x[0]] / 100).toFixed(2) : kosten[x[0]]) : "", x[3]); }).join("") +
       '<div class="h2" style="margin-top:18px;font-size:18px;">Treuebonus</div>' +
@@ -1597,7 +1598,7 @@ function Team(){
         plaetze: Math.max(1, Math.round(n("ccvSPl", S.plaetze))), pufferMin: Math.round(n("ccvSPuf", S.pufferMin)),
         oeffnet: $("#ccvSOpen").value || S.oeffnet, schliesst: $("#ccvSClose").value || S.schliesst,
         tage: $("#ccvSTage").value.trim(), resCents: Math.round(n("ccvSRes", S.resCents/100)*100), kulanzMin: Math.round(n("ccvSKul", S.kulanzMin)), resBis: $("#ccvSResBis").value || S.resBis };
-      s.exAuf = S.exAuf || {}; s.exAus = {}; EXTRAS.forEach(function(x){ if ($("#ccvSX" + x.id).value === "0") s.exAus[x.id] = true; });
+      s.exAuf = S.exAuf || {}; s.exAus = EXTRAS_AN ? {} : (S.exAus || {}); if (EXTRAS_AN) EXTRAS.forEach(function(x){ if ($("#ccvSX" + x.id).value === "0") s.exAus[x.id] = true; });
       var k = {}, voll = true; KF.forEach(function(x){ var v = parseFloat(String($("#ccvK" + x[0]).value).replace(",", ".")); if (isNaN(v) || v < 0) voll = false; k[x[0]] = x[2] ? Math.round(v * 100) : v; });
       if (voll && k.samstage >= 1 && JSON.stringify(k) !== JSON.stringify(kosten)) store.kosten(k).then(function(n){ kosten = n; kostenErr = false; render(); }, function(){ err = "Deine Kosten konnten nicht gespeichert werden. Bitte nochmal versuchen."; render(); });
       settingsOpen = false; store.saveSettings(s).then(function(){ S = Object.assign({}, S, s); publish(true); });
