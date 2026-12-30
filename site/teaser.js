@@ -22,7 +22,7 @@
     ".sct a.go:hover{color:#fff}" +
     ".sct .x{position:absolute;right:8px;top:8px;width:26px;height:26px;border-radius:8px;border:none;background:rgba(243,239,231,.08);color:#f3efe7;cursor:pointer;font-size:13px}" +
     ".sct .x:hover{background:rgba(243,239,231,.18)}" +
-    "@media(max-width:620px){.sct{bottom:84px}}" +
+    "@media(max-width:620px){.sct{bottom:138px}}" +
     "@media(prefers-reduced-motion:reduce){.sct{transition:none}}";
   document.head.appendChild(css);
 
