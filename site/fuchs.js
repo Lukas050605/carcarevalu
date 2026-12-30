@@ -83,7 +83,7 @@
       h: function () { return '<p>Beides ist bei jedem Auto ohne Aufpreis dabei. Heißer Dampf löst Schmutz bis tief in die Fasern. Das Desinfektionsmittel zieht in die Fasern ein, statt nur auf der Oberfläche zu bleiben.</p>'; } },
     abo: { t: "Wie funktioniert das Pflege-Abo?", pose: "zeigt", k: "abo abos pflegeabo komfort exklusiv komplett monat monatlich guenstiger sparen dauerhaft", tour: "abo", mehr: ["abotermin", "kuendigen", "groesse"],
       h: function () { return '<ul><li><b>Komfort-Abo:</b> 40 € statt ' + ganz(B) + ' pro Termin, 1 Termin im Monat</li><li><b>Exklusiv-Paket:</b> 2 Reinigungen im Monat, inklusive Polster-Auffrischung. Preis und Leistungen stehen auf der Abo-Seite</li><li><b>Komplett-Abo:</b> innen und außen, mit Fotodokumentation, ideal bei Leasing. Den Preis siehst du im Buchungsfenster</li></ul><p>So geht es: Modell wählen, online buchen, danach jeden Monat selbst einen Termin aussuchen. Für größere Autos kommen auch hier 39 % dazu.</p>'; } },
-    abotermin: { t: "Ich habe schon ein Abo", pose: "hallo", k: "abo termin buchen bestehend abokunde habe schon monatstermin", mehr: ["abo", "kuendigen"], link: ["Abo-Termin buchen", "/abo-termin"],
+    abotermin: { t: "Ich habe schon ein Abo", pose: "hallo", k: "abo termin buchen bestehend abokunde habe schon monatstermin", mehr: ["abo", "kuendigen"], 
       h: function () { return '<p>Als Abo-Kunde buchst du deinen Monatstermin direkt über die Seite „Abo-Termin“. Dort wählst du dein Modell und landest gleich im Kalender.</p><p>Wichtig: Nicht gebuchte Termine lassen sich nicht nachholen.</p>'; } },
     kuendigen: { t: "Abo kündigen", pose: "zeigt", k: "kuendigen kuendigung vertrag beenden abo laufzeit frist", mehr: ["abo", "kontakt"], link: ["Zur Kündigungsseite", "/kuendigen"],
       h: function () { return '<p>Das Abo läuft monatlich. Du kündigst bis spätestens 7 Tage vor Monatsende, sonst verlängert es sich um einen Monat.</p><p>Das geht online ohne Login oder per E-Mail. Eine Bestätigung bekommst du direkt.</p>'; } },
@@ -149,6 +149,21 @@
     ] }
   };
 
+  /* Alle Bereiche der Website, läuft auf jeder Seite. z leuchtet, wenn die Stelle gerade zu sehen ist */
+  function bereich(t, pfad, text, knopf) {
+    var p = pfad.replace("/", "");
+    return { t: t, z: 'header nav.desk a[href*="' + p + '"]:not(.btn), main a.card.link[href*="' + p + '"]:not([href*="abo-termin"])', h: function () { return '<p>' + text + '</p>' + (seite === p ? '<p><b>Hier bist du gerade.</b></p>' : '<p><a class="fu-b" href="' + pfad + '">' + knopf + '</a></p>'); } };
+  }
+  TOUREN.kategorien = { name: "Alle Bereiche", seite: "*", s: [
+    bereich("Innenreinigung", "/innenreinigung", "Für den Alltag: Wir kommen zu dir und machen dein Auto innen sauber. BASIS " + ganz(B) + ", PREMIUM " + ganz(P) + ".", "Pakete ansehen"),
+    bereich("Aufbereitung", "/aufbereitung", "Wenn normal reinigen nicht reicht: Flecken, Tierhaare, Geruch, Leasingrückgabe oder Verkauf. Du bekommst ein Festpreis-Angebot.", "Zur Aufbereitung"),
+    bereich("Pflege-Abo", "/abo", "Jeden Monat gepflegt und günstiger als einzeln, ab 40 €. Im Komplett-Abo ist auch die Außenwäsche dabei.", "Abos ansehen"),
+    bereich("Shop & Clean", "/shop-clean", "Du kaufst ein, wir pflegen dein Auto im Zelt am Nidder Forum. Bezahlt wird nach Minuten.", "Zu Shop & Clean"),
+    bereich("Ergebnisse", "/ergebnisse", "Echte Vorher-Nachher-Bilder aus unseren Aufträgen.", "Bilder ansehen"),
+    { t: "Preisrechner", z: "#ccv-anfahrt", h: function () { return '<p>Ort und Fahrzeugtyp eingeben, und du siehst sofort deinen Endpreis mit Anfahrt.</p><p><button type="button" class="fu-b" data-tour="rechner">Rechner erklären lassen</button></p>'; } },
+    { t: "Und außerdem", z: ".fu-nie", h: function () { return '<div class="fu-reihe"><a class="fu-b" href="/gutschein">Gutschein verschenken</a><a class="fu-b" href="/minispiel">Minispiel mit Rabatt</a><a class="fu-b" href="/b2b">Angebote für Firmen</a><a class="fu-b" href="/einsatzgebiet">Einsatzgebiet</a></div>'; } }
+  ] };
+
   /* ---------- Suche ---------- */
   function norm(s) { return String(s).toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9 ]+/g, " "); }
   var FUELL = " ich du ihr wir mein meine meinen dein der die das den dem ein eine einen ist sind und oder wie wo was wann bei fuer mit auf im in am zu zum zur von kann muss es mir mich bitte hat habe haben gibt man nach an auch noch wird ";
@@ -162,7 +177,7 @@
   }
 
   /* ---------- Fenster ---------- */
-  var html = document.documentElement, knopf, tipp, hilfe, tour, ring, T = null, uhr = 0, letzte = "";
+  var html = document.documentElement, knopf, gr = null, hilfe, tour, ring, T = null, uhr = 0, letzte = "";
   function neu(tag, cls, inhalt) { var e = document.createElement(tag); if (cls) e.className = cls; if (inhalt != null) e.innerHTML = inhalt; return e; }
   function figur(box, pose) { if (box.dataset.pose === pose) return; box.dataset.pose = pose; box.replaceChildren(F.fuchsBueste(pose)); }
   function knoepfe(ids) { return '<div class="fu-reihe">' + ids.map(function (id) { return '<button type="button" class="fu-b" data-thema="' + id + '">' + THEMEN[id].t.replace(/&/g, "&amp;") + '</button>'; }).join("") + '</div>'; }
@@ -176,22 +191,44 @@
     hilfe.querySelector("form").addEventListener("submit", function (e) { e.preventDefault(); var i = hilfe.querySelector("input"); if (i.value.trim()) { antwort(i.value.trim()); i.value = ""; i.blur(); } });
   }
   function zeige(pose, inhalt, start) {
-    hilfeBauen(); tourEnde(); hilfe.hidden = false; html.classList.add("fu-an"); if (tipp) { tipp.remove(); tipp = null; }
+    hilfeBauen(); tourEnde(); grussWeg(); hilfe.hidden = false; html.classList.add("fu-an");
     figur(hilfe.querySelector(".fu-figur"), pose);
     hilfe.querySelector('[data-fu="start"]').hidden = !!start;
     var t = hilfe.querySelector(".fu-text"); t.innerHTML = inhalt; t.scrollTop = 0; t.focus({ preventScroll: true });
   }
+  var KAL = "https://app.acuityscheduling.com/schedule.php?owner=37613678&appointmentType=";
+  function extern(href, text, cls) { return '<a class="fu-b ' + (cls || "") + '" target="_blank" rel="noopener" href="' + href + '">' + text + '</a>'; }
+  function aboTermin() { // Bestandskunden: normaler Termin + Abo-Code. Nicht die Kauf-Links der Abos verwenden!
+    zeige("zeigt", '<h2>Welches Abo hast du?</h2><p>Ich bringe dich direkt zum Kalender.</p><div class="fu-reihe">' +
+      extern(KAL + "87583879", "Komfort-Abo, 90 Minuten", "haupt") + extern(KAL + "87583912", "Exklusiv-Paket, 120 Minuten", "haupt") +
+      extern(WA + encodeURIComponent("Hallo, ich habe das Komplett-Abo und möchte meinen nächsten Termin buchen."), "Komplett-Abo, per WhatsApp") + '</div>' +
+      '<p><b>Wichtig:</b> Gib beim Buchen deinen <b>Abo-Code</b> ein, dann musst du den Termin nicht extra bezahlen. Er steht in der E-Mail zu deinem Abo.</p><p>Code nicht zur Hand? Ruf kurz an: ' + TEL + '.</p>' +
+      '<span class="fu-lab">Passt dazu</span>' + knoepfe(["absagen", "kuendigen", "abo"]));
+  }
+  function gruss() {
+    if (html.classList.contains("fu-an") || gr) return;
+    var sc = seite === "shop-clean";
+    gr = neu("aside", "fu fu-gruss", '<div class="fu-figur"></div><div class="fu-karte"><div class="fu-kopf"><b>Dein Helfer bei CAR CARE VALU</b><button type="button" data-fu="nein" aria-label="Begrüßung schließen">✕</button></div>' +
+      '<div class="fu-text"><h2>Hi, ich bin der Fuchs! Brauchst du Hilfe?</h2><div class="fu-reihe">' +
+      (sc ? '<button type="button" class="fu-b haupt" data-tour="shopclean">Ja, erklär mir Shop &amp; Clean</button>' : '<button type="button" class="fu-b haupt" data-tour="kategorien">Ja, zeig mir alles</button><button type="button" class="fu-b" data-tour="rechner">Preis berechnen</button>') +
+      '<button type="button" class="fu-b" data-fu="start">Ich habe eine Frage</button></div>' +
+      (sc ? '' : '<p>Schon Abo-Kunde und du brauchst einen neuen Termin?</p><div class="fu-reihe"><button type="button" class="fu-b haupt" data-fu="abo">Ja, Abo-Termin buchen</button></div>') +
+      '<button type="button" class="fu-nein" data-fu="nein">Nein danke, ich schaue mich um</button></div></div>');
+    gr.setAttribute("role", "region"); gr.setAttribute("aria-label", "Begrüßung vom Fuchs");
+    figur(gr.querySelector(".fu-figur"), "hallo"); document.body.appendChild(gr); html.classList.add("fu-an");
+  }
+  function grussWeg() { if (!gr) return; gr.remove(); gr = null; html.classList.remove("fu-an"); }
   function startseite() {
     var a = START[seite] || START.index, rest = Object.keys(THEMEN).filter(function (x) { return a.indexOf(x) < 0; });
-    var hier = Object.keys(TOUREN).filter(function (x) { return TOUREN[x].seite === seite; }), mehr = Object.keys(TOUREN).filter(function (x) { return TOUREN[x].seite !== seite; });
-    zeige("hallo", '<h2>Hi, ich bin der Fuchs!</h2><p>Ich erkläre dir, wie hier alles funktioniert. Such dir etwas aus oder stell mir unten eine Frage.</p>' +
-      (hier.length ? '<div class="fu-reihe">' + hier.map(function (x) { return '<button type="button" class="fu-b haupt" data-tour="' + x + '">Zeig mir: ' + esc(TOUREN[x].name) + '</button>'; }).join("") + '</div>' : '') +
+    var hier = Object.keys(TOUREN).filter(function (x) { return TOUREN[x].seite === seite; }), mehr = Object.keys(TOUREN).filter(function (x) { return TOUREN[x].seite !== seite && TOUREN[x].seite !== "*"; });
+    zeige("hallo", '<h2>Hi, ich bin der Fuchs!</h2><p>Ich erkläre dir, wie hier alles funktioniert. Such dir etwas aus oder stell mir unten eine Frage. Wo auf der Seite mein <b>Fuchsschwanz</b> hervorschaut, kannst du mich auch direkt antippen.</p>' +
+      '<div class="fu-reihe">' + hier.map(function (x) { return '<button type="button" class="fu-b haupt" data-tour="' + x + '">Zeig mir: ' + esc(TOUREN[x].name) + '</button>'; }).join("") + '<button type="button" class="fu-b" data-tour="kategorien">Alle Bereiche zeigen</button><button type="button" class="fu-b" data-fu="abo">Abo-Termin buchen</button></div>' +
       '<span class="fu-lab">Passend zu dieser Seite</span>' + knoepfe(a) +
       '<span class="fu-lab">Geführte Touren auf anderen Seiten</span><div class="fu-reihe">' + mehr.map(function (x) { return '<button type="button" class="fu-b" data-tour="' + x + '">' + esc(TOUREN[x].name) + '</button>'; }).join("") + '</div>' +
       '<span class="fu-lab">Alle Themen</span>' + knoepfe(rest), true);
   }
   function thema(id) {
-    var x = THEMEN[id]; if (!x) return startseite();
+    var x = THEMEN[id]; if (!x) return startseite(); if (id === "abotermin") return aboTermin();
     zeige(x.pose, '<h2>' + x.t.replace(/&/g, "&amp;") + '</h2>' + x.h() +
       (x.tour || x.link ? '<div class="fu-reihe">' + (x.tour ? '<button type="button" class="fu-b haupt" data-tour="' + x.tour + '">Zeig es mir auf der Seite</button>' : '') +
         (x.link ? '<a class="fu-b haupt" href="' + x.link[1] + '"' + (/^http/.test(x.link[1]) ? ' target="_blank" rel="noopener"' : '') + '>' + esc(x.link[0]) + '</a>' : '') + '</div>' : '') +
@@ -210,11 +247,11 @@
   function ziel() { var l = document.querySelectorAll(T.s[T.i].z); for (var i = 0; i < l.length; i++) if (sichtbar(l[i])) return l[i]; return null; }
   function tourStart(id) {
     var t = TOUREN[id];
-    if (t.seite !== seite) { try { sessionStorage.setItem("ccv_fuchs_tour", id); } catch (e) {} location.href = t.url; return; }
-    tourEnde(); if (hilfe) hilfe.hidden = true; if (tipp) { tipp.remove(); tipp = null; }
+    if (t.seite !== "*" && t.seite !== seite) { try { sessionStorage.setItem("ccv_fuchs_tour", id); } catch (e) {} location.href = t.url; return; }
+    tourEnde(); grussWeg(); if (hilfe) hilfe.hidden = true;
     t.s.forEach(function (x) { var d = x.auf && $(x.auf); if (d) d.open = true; });
     T = { id: id, i: 0, s: t.s.slice(), name: t.name };
-    T.s = T.s.filter(function (x, i) { T.i = i; T.s = t.s; return ziel(); }); T.i = 0;
+    if (t.seite !== "*") T.s = T.s.filter(function (x, i) { T.i = i; T.s = t.s; return ziel(); }); T.i = 0;
     if (!T.s.length) { T = null; return zeige("sucht", '<h2>Gerade geht das nicht.</h2><p>Du bist mitten in einem Vorgang, deshalb sehe ich die Stellen nicht. Geh zurück zum Start der Seite und versuch es noch mal. Oder lies es hier nach:</p>' + knoepfe(START[seite] || START.index)); }
     html.classList.add("fu-an", "fu-tourt");
     ring = neu("div", "fu-ring"); ring.hidden = true;
@@ -248,23 +285,60 @@
     var f = window.innerWidth <= 620 ? tour.querySelector(".fu-figur").getBoundingClientRect().top + 20 : k.top;
     return r && r.left > k.right ? window.innerHeight - 10 : f - 8;
   }
-  function kopfUnten() { var h = $("header"); return (h ? Math.max(0, h.getBoundingClientRect().bottom) : 0) + 8; }
+  function kopfUnten(z) { if (z && z.closest("header")) return 3; var h = $("header"); return (h ? Math.max(0, h.getBoundingClientRect().bottom) : 0) + 8; }
   function ringSetzen() {
     if (!T || !ring) return; var z = ziel(); if (!z) { ring.hidden = true; return; }
-    var r = z.getBoundingClientRect(), p = 7, o = Math.max(r.top - p, kopfUnten()), u = Math.min(r.bottom + p, grenze());
+    var r = z.getBoundingClientRect(), p = 7, o = Math.max(r.top - p, kopfUnten(z)), u = Math.min(r.bottom + p, grenze());
     if (u - o < 14) { ring.hidden = true; return; }
     ring.hidden = false; ring.style.left = Math.max(2, r.left - p) + "px"; ring.style.top = o + "px";
     ring.style.width = Math.min(r.width + 2 * p, html.clientWidth - 4) + "px"; ring.style.height = u - o + "px";
   }
   function hinrollen() {
-    var z = ziel(); if (!z) return; var r = z.getBoundingClientRect(), o = kopfUnten() + 8, platz = grenze() - o;
+    var z = ziel(); if (!z || z.closest("header")) return; var r = z.getBoundingClientRect(), o = kopfUnten() + 8, platz = grenze() - o;
     var y = r.height > platz - 14 ? o + 6 : o + (platz - r.height) / 2;
     window.scrollTo({ top: Math.max(0, window.pageYOffset + r.top - y), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
   function fertig() {
     var n = T.name; var id = T.id; tourEnde();
-    zeige("jubelt", '<h2>Geschafft!</h2><p>Jetzt kennst du ' + (id === "rechner" ? "den Preisrechner" : id === "pakete" ? "die Pakete" : id === "abo" ? "das Pflege-Abo" : id === "aufbereitung" ? "den Weg zur Aufbereitung" : esc(n)) + '. Hast du noch eine Frage?</p>' + knoepfe(START[seite] || START.index) + '<div class="fu-reihe"><button type="button" class="fu-b haupt" data-fu="zu">Alles klar, danke</button></div>');
+    zeige("jubelt", '<h2>Geschafft!</h2><p>Jetzt kennst du ' + (id === "rechner" ? "den Preisrechner" : id === "pakete" ? "die Pakete" : id === "abo" ? "das Pflege-Abo" : id === "aufbereitung" ? "den Weg zur Aufbereitung" : id === "kategorien" ? "alle Bereiche" : esc(n)) + '. Hast du noch eine Frage?</p>' + knoepfe(START[seite] || START.index) + '<div class="fu-reihe"><button type="button" class="fu-b haupt" data-fu="zu">Alles klar, danke</button></div>');
   }
+
+  /* ---------- Fuchsschwänze: schauen hinter Kästen hervor, Antippen öffnet die passende Erklärung ----------
+     [Stelle, Thema, Art]. Ohne Art sitzt der Schwanz im Kasten, "vor" setzt ihn vor das Element (bei Listen, Tabellen, Feldern), "platz" macht darüber zusätzlich Platz */
+  var STELLEN = {
+    index: [[".calc", "rechner"], [".calc .krow", "zonen", "vor"], ["#ccv-typ", "groesse", "vor"], [".calc-more", "wetter", "platz"], [".abostrip-in", "abo"], ["ol.steps", "ablauf", "vor"]],
+    innenreinigung: [["#pakete .g2 > .card:nth-child(1)", "pakete"], ["#pakete .card.hi", "pakete"], ["#pakete .g2 + .g2 > .card:nth-child(1)", "groesse"], ["#pakete .g2 + .g2 > .card:nth-child(2)", "zusatz"]],
+    abo: [["#komplett", "abo"], ["#komplett + .g2 > .card:nth-child(1)", "abo"], ["#komplett + .g2 > .card:nth-child(2)", "abo"], ["ol.steps", "abotermin", "vor"], ["#abo-faq details", "kuendigen", "vor"]],
+    "abo-termin": [["#abo-code", "abotermin"]],
+    aufbereitung: [["main .ktable", "aufbereitung", "vor"], ["main .alt .chips", "zusatz", "vor"], ["#anfrage form", "aufbereitung"]],
+    einsatzgebiet: [["#karte", "zonen", "vor"], ["main .g3 > .card:last-child", "zonen"]],
+    wetter: [["main .block:nth-of-type(2)", "wetter"], ["main .block:nth-of-type(4)", "frost"], ["main .block.hi", "absagen"]],
+    gutschein: [["main .g3 > .card:nth-child(1)", "gutschein"], ["main .g2 > .card:nth-child(1)", "gutschein"]],
+    minispiel: [["#ccv-game", "minispiel", "vor"]], anfrage: [["#anfrage-form", "zonen"]],
+    b2b: [["#leistungen .g2 > .card:nth-child(1)", "firma"], ["#supermarkt ol.steps", "shopclean", "vor"], ["main form", "firma"]],
+    autohaus: [["ol.steps", "firma", "vor"]], fitnessstudio: [["ol.steps", "firma", "vor"]], vermietung: [["#anfrage .card", "firma"]],
+    "shop-clean": [["#ccv-zelt .price-row", "shopclean"], ["#ccv-zelt .cz-get", "shopclean"], ["#ccv-zelt .cz-card.belegung", "reservieren"], ["#ccv-zelt .cz-card:has(.cz-steps)", "shopclean"], ["#ccv-zelt .sc-col > .warn", "bezahlen"], ["#ccvFPlate", "beleg", "vor"]]
+  };
+  function schwaenze() {
+    (STELLEN[seite] || []).concat([["main .std-g", "dampf"]]).forEach(function (x) {
+      var e; try { e = $(x[0]); } catch (f) { return; }
+      if (!e) return;
+      var da = x[2] ? e.previousElementSibling : e.querySelector(":scope > .fu-schwanz");
+      if (da && /fu-(schwanz|anker)/.test(da.className)) return;
+      var b = neu("button", "fu-schwanz", '<img src="/images/fuchs/schwanz.webp" alt="" width="46" height="43"><i aria-hidden="true">?</i>');
+      b.type = "button"; b.title = "Was ist das? Frag den Fuchs"; b.setAttribute("aria-label", "Fuchs fragen: " + THEMEN[x[1]].t);
+      b.addEventListener("click", function (ev) { ev.preventDefault(); ev.stopPropagation(); thema(x[1]); });
+      if (x[2]) {
+        var a = neu("div", "fu-anker"), luecke = parseFloat(getComputedStyle(e.parentNode).rowGap) || 0, eltern = getComputedStyle(e.parentNode).display;
+        b.style.bottom = -(parseFloat(getComputedStyle(e).marginTop) || 0) + "px";
+        if (/flex|grid/.test(eltern)) a.style.marginBottom = -luecke + "px";
+        if (x[2] === "platz") a.style.height = "38px";
+        a.style.maxWidth = getComputedStyle(e).maxWidth;
+        a.appendChild(b); e.parentNode.insertBefore(a, e);
+      } else { if (getComputedStyle(e).position === "static") e.style.position = "relative"; e.appendChild(b); }
+    });
+  }
+  schwaenze(); if (seite === "shop-clean") setInterval(schwaenze, 700); // die App dort zeichnet ihre Seite immer wieder neu
 
   /* ---------- Start ---------- */
   document.addEventListener("click", function (e) {
@@ -272,11 +346,11 @@
     if (b.dataset.thema) return thema(b.dataset.thema);
     if (b.dataset.tour) return tourStart(b.dataset.tour);
     var a = b.dataset.fu;
-    if (a === "zu") zu(); else if (a === "start") startseite();
+    if (a === "zu") zu(); else if (a === "nein") { ruhe(); grussWeg(); } else if (a === "abo") aboTermin(); else if (a === "start") startseite();
     else if (a === "vor" && T && T.i) { T.i--; schritt(); }
     else if (a === "weiter" && T) { if (T.i < T.s.length - 1) { T.i++; schritt(); } else fertig(); }
   });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && html.classList.contains("fu-an") && !document.querySelector(".pm-ov.open")) zu(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && html.classList.contains("fu-an") && !document.querySelector(".pm-ov.open")) { if (gr) { ruhe(); grussWeg(); } else zu(); } });
 
   if (!$(".wa")) document.body.classList.add("fu-solo");
   knopf = neu("button", "", ""); knopf.id = "fu-knopf"; knopf.type = "button"; knopf.setAttribute("aria-label", "Fuchs fragen: So funktioniert die Website");
@@ -285,11 +359,20 @@
 
   var offen = null; try { offen = sessionStorage.getItem("ccv_fuchs_tour"); sessionStorage.removeItem("ccv_fuchs_tour"); } catch (e) {}
   if (offen && TOUREN[offen] && TOUREN[offen].seite === seite) setTimeout(function () { tourStart(offen); }, seite === "shop-clean" ? 1600 : 700);
-  else if (window.innerWidth > 860) setTimeout(function () { // Einmaliger Hinweis, nicht auf dem Handy
-    try { if (localStorage.getItem("ccv_fuchs_tipp")) return; } catch (e) { return; }
-    if (html.classList.contains("fu-an") || document.querySelector(".pm-ov,#ccv-willkommen")) return;
-    try { localStorage.setItem("ccv_fuchs_tipp", "1"); } catch (e) {}
-    tipp = neu("button", "", "Fragen? Ich erkläre dir alles."); tipp.id = "fu-tipp"; tipp.type = "button"; tipp.addEventListener("click", startseite); document.body.appendChild(tipp);
-    setTimeout(function () { if (tipp) { tipp.remove(); tipp = null; } }, 9000);
-  }, 8000);
+  else begruessen();
+
+  /* Begrüßung: einmal pro Besuch, nach „Nein danke“ 7 Tage Ruhe. Nicht auf Rechtsseiten, im Spiel oder mitten in einem Auftrag */
+  function ruhe() { try { localStorage.setItem("ccv_fuchs_ruhe", String(Date.now())); } catch (e) {} }
+  function begruessen() {
+    if (["impressum", "datenschutz", "agb", "widerruf", "kuendigen", "minispiel", "abo-termin"].indexOf(seite) >= 0) return;
+    try {
+      if (sessionStorage.getItem("ccv_fuchs_gruss") || Date.now() - Number(localStorage.getItem("ccv_fuchs_ruhe") || 0) < 7 * 864e5) return;
+      if (seite === "shop-clean" && (location.search || localStorage.getItem("ccvShopClean.meinAuftrag"))) return;
+    } catch (e) { return; }
+    var warten = setInterval(function () { // erst wenn das Intro zu ist und kein anderes Fenster offen steht
+      if (document.querySelector("#ccv-willkommen,.pm-ov") || document.hidden) return;
+      clearInterval(warten);
+      setTimeout(function () { if (document.querySelector(".pm-ov")) return; try { sessionStorage.setItem("ccv_fuchs_gruss", "1"); } catch (e) {} gruss(); }, 900);
+    }, 300);
+  }
 })();

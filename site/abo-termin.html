@@ -10,7 +10,7 @@
 <meta name="description" content="Für bestehende Abo-Kunden: Termin direkt im gebuchten Abo-Modell auswählen.">
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="style.css?v=20261230b">
-<link rel="stylesheet" href="fuchs.css?v=20261230">
+<link rel="stylesheet" href="fuchs.css?v=20261230d">
 </head>
 <body>
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
@@ -47,14 +47,15 @@
   <div class="wrap" style="text-align:center">
     <div class="eyebrow" style="justify-content:center"><i></i><span class="mono">FÜR BESTEHENDE ABO-KUNDEN</span><i></i></div>
     <h1 style="margin-left:auto;margin-right:auto">Welches Abo hast du?</h1>
-    <p class="lead" style="margin-left:auto;margin-right:auto">Wähle dein Modell — du landest direkt im Buchungssystem, ohne Umweg über Pakete und Preise.</p>
+    <p class="lead" style="margin-left:auto;margin-right:auto">Wähle dein Modell — du landest direkt im Kalender. Halte deinen Abo-Code bereit.</p>
   </div>
 </section>
 
 <section>
   <div class="wrap" style="max-width:1100px">
-    <div class="grid g2" style="margin-top:0">
-      <a class="card link" data-reveal href="https://app.acuityscheduling.com/catalog.php?owner=37613678&action=addCart&clear=1&id=2097859" target="_blank" rel="noopener">
+    <div class="card hi" id="abo-code" style="margin-bottom:22px"><p style="margin:0;color:var(--ink);max-width:none"><b>Wichtig:</b> Gib beim Buchen deinen <b>Abo-Code</b> ein, dann musst du den Termin nicht extra bezahlen. Den Code findest du in der E-Mail zu deinem Abo. Hast du ihn nicht mehr, ruf kurz an oder schreib uns.</p></div>
+    <div class="grid g2" id="abo-wahl" style="margin-top:0">
+      <a class="card link" data-reveal href="https://app.acuityscheduling.com/schedule.php?owner=37613678&appointmentType=87583879" target="_blank" rel="noopener">
         <span class="mono" style="font-size:10.5px">MODELL 01</span>
         <h3 style="font-size:clamp(24px,3vw,32px);letter-spacing:.02em">KOMFORT-ABO</h3>
         <div class="price"><b>40 €</b><s>59 €</s><span class="mono">90 MIN.</span></div>
@@ -62,7 +63,7 @@
         <ul class="ticked"><li>Intensives Saugen</li><li>Cockpit und Kunstoffpflege</li><li>Scheiben innen, kleine Ablagen</li></ul>
         <span class="btn ghost">Komfort-Termin buchen →</span>
       </a>
-      <a class="card link hi" data-reveal href="https://app.acuityscheduling.com/catalog.php?owner=37613678&action=addCart&clear=1&id=2097867" target="_blank" rel="noopener">
+      <a class="card link hi" data-reveal href="https://app.acuityscheduling.com/schedule.php?owner=37613678&appointmentType=87583912" target="_blank" rel="noopener">
         <span class="mono" style="font-size:10.5px">MODELL 02</span>
         <h3 style="font-size:clamp(24px,3vw,32px);letter-spacing:.02em">EXKLUSIV-PAKET</h3>
         <div class="price"><b>50 €</b><s>69 €</s><span class="mono">120 MIN.</span></div>
@@ -71,8 +72,12 @@
         <span class="btn">Exklusiv-Termin buchen →</span>
       </a>
     </div>
+    <div class="card" id="abo-komplett" style="margin-top:22px;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 26px">
+      <p style="max-width:52ch"><b style="color:var(--ink)">KOMPLETT-ABO, innen und außen:</b> Diesen Termin stimmen wir direkt mit dir ab.</p>
+      <div class="cta-row" style="margin:0"><a class="btn" href="https://wa.me/4915126718415?text=Hallo%2C%20ich%20habe%20das%20Komplett-Abo%20und%20m%C3%B6chte%20meinen%20n%C3%A4chsten%20Termin%20buchen." target="_blank" rel="noopener">Per WhatsApp vereinbaren</a></div>
+    </div>
     <div class="card" style="margin-top:22px;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 26px">
-      <p style="max-width:52ch">Noch kein Abo? Die beiden Modelle mit vollem Leistungsumfang findest du auf der Abo-Seite. Termine im Abo-Gebiet bis 50 km ab Limeshain.</p>
+      <p style="max-width:52ch">Noch kein Abo? Alle Modelle mit vollem Leistungsumfang findest du auf der Abo-Seite. Termine im Abo-Gebiet bis 50 km ab Limeshain.</p>
       <div class="cta-row" style="margin:0">
         <a class="btn ghost" href="abo.html">Abo-Modelle</a>
         <a class="btn ghost" href="tel:+4915126718415">Anrufen</a>
@@ -145,6 +150,6 @@
 <script src="teaser.js?v=20261223c"></script>
 <script src="saison.js"></script>
 <script src="fuchs-figur.js?v=20261230"></script>
-<script src="fuchs.js?v=20261230b"></script>
+<script src="fuchs.js?v=20261230d"></script>
 </body>
 </html>
